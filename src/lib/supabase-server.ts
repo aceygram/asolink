@@ -5,6 +5,7 @@
 // ============================================================
 
 import { createServerClient as _createServerClient } from "@supabase/ssr";
+import { createClient as _createAdminSupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 
 function requireEnv(key: string): string {
@@ -45,9 +46,7 @@ export function createAdminClient() {
   if (typeof window !== "undefined") {
     throw new Error("createAdminClient() must only be called on the server.");
   }
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { createClient } = require("@supabase/supabase-js");
-  return createClient(
+  return _createAdminSupabaseClient(
     requireEnv("NEXT_PUBLIC_SUPABASE_URL"),
     requireEnv("SUPABASE_SERVICE_ROLE_KEY"),
     { auth: { autoRefreshToken: false, persistSession: false } }

@@ -32,13 +32,25 @@ async function getAdminStats() {
 
   const totalGMV = (ordersRes.data ?? []).reduce((sum: number, o: { amount_paid: number }) => sum + o.amount_paid, 0);
 
+  // Supabase returns joined tables as arrays; normalise events to object | null
+  type RawDispute = {
+    id: string; guest_name: string; guest_phone: string;
+    amount_paid: number; status: string; created_at: string;
+    events: { title: string; slug: string }[] | null;
+  };
+  const rawDisputes = (disputesRes.data ?? []) as RawDispute[];
+  const disputes = rawDisputes.map((d) => ({
+    ...d,
+    events: Array.isArray(d.events) ? (d.events[0] ?? null) : d.events,
+  }));
+
   return {
     totalHosts: hostsRes.count ?? 0,
     totalEvents: eventsRes.count ?? 0,
     totalGMV,
     totalOrders: ordersRes.data?.length ?? 0,
     pendingKYC: pendingKYCRes.data ?? [],
-    disputes: disputesRes.data ?? [],
+    disputes,
   };
 }
 

@@ -69,7 +69,7 @@ export default async function EventPage({
   const countdown = formatDeadlineCountdown(event.deadline);
   const slotsLeft = event.total_slots !== null ? event.total_slots - paidCount : null;
   const isSoldOut = slotsLeft !== null && slotsLeft <= 0;
-  const hostName = (event.hosts as { full_name: string } | null)?.full_name ?? "Host";
+  const hostName = (Array.isArray(event.hosts) ? (event.hosts[0] ?? null) : event.hosts as { full_name: string } | null)?.full_name ?? "Host";
 
   return (
     <div className="min-h-screen bg-surface">

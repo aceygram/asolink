@@ -71,7 +71,13 @@ export default async function OrderPage({
   if (!order) notFound();
 
   const { label } = formatOrderStatus(order.status);
-  const event = order.events as { title: string; slug: string; pickup_address: string; deadline: string; hosts: { full_name: string } | null } | null;
+  type EventShape = { title: string; slug: string; pickup_address: string; deadline: string; hosts: { full_name: string } | null };
+  const rawEvent = order.events;
+  const firstEvent = (Array.isArray(rawEvent) ? rawEvent[0] ?? null : rawEvent) as unknown as (EventShape & { hosts: { full_name: string }[] | null }) | null;
+  const event: EventShape | null = firstEvent ? {
+    ...firstEvent,
+    hosts: Array.isArray(firstEvent.hosts) ? (firstEvent.hosts[0] ?? null) : firstEvent.hosts,
+  } : null;
   const isPaid = ["paid", "confirmed", "delivered"].includes(order.status);
   const isDelivered = order.status === "delivered";
   const canConfirm = order.status === "paid" && order.delivery_type === "pickup";
