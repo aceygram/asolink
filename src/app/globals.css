@@ -1,0 +1,87 @@
+/* Google Fonts */
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --color-brand-green: #0D6E4B;
+    --color-brand-green-light: #10855B;
+    --color-brand-gold: #C8952A;
+    --color-brand-gold-light: #E5AF47;
+    --color-surface: #FAFAF8;
+    --color-surface-2: #F3F2EE;
+    --color-border: #E2DDD5;
+    --color-text: #1A1714;
+    --color-text-muted: #6B6560;
+    --font-display: 'Playfair Display', serif;
+    --font-body: 'DM Sans', sans-serif;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    background-color: var(--color-surface);
+    color: var(--color-text);
+    font-family: var(--font-body);
+  }
+
+  /* Custom scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #C8C3BB; border-radius: 3px; }
+}
+
+@layer components {
+  .font-display { font-family: var(--font-display); }
+  .font-body { font-family: var(--font-body); }
+
+  /* Brand button styles */
+  .btn-primary {
+    @apply bg-brand-green text-white font-semibold px-6 py-3 rounded-xl
+           hover:bg-brand-green-light active:scale-95 transition-all duration-150
+           disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .btn-secondary {
+    @apply bg-white text-brand-green border border-brand-green/30 font-semibold
+           px-6 py-3 rounded-xl hover:bg-brand-green/5 active:scale-95
+           transition-all duration-150;
+  }
+
+  /* Card */
+  .card {
+    @apply bg-white rounded-2xl border border-border shadow-sm;
+  }
+
+  /* Input */
+  .input-base {
+    @apply w-full px-4 py-3 rounded-xl border border-border bg-white
+           text-text placeholder:text-text-muted/60
+           focus:outline-none focus:ring-2 focus:ring-brand-green/30 focus:border-brand-green
+           transition-colors duration-150;
+  }
+
+  /* Adire pattern background (decorative) */
+  .adire-pattern {
+    background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%230D6E4B' fill-opacity='0.06'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  }
+}
+
+@layer utilities {
+  .text-brand-green { color: var(--color-brand-green); }
+  .text-brand-gold { color: var(--color-brand-gold); }
+  .text-text { color: var(--color-text); }
+  .text-text-muted { color: var(--color-text-muted); }
+  .bg-brand-green { background-color: var(--color-brand-green); }
+  .bg-brand-green-light { background-color: var(--color-brand-green-light); }
+  .bg-brand-gold { background-color: var(--color-brand-gold); }
+  .bg-surface { background-color: var(--color-surface); }
+  .bg-surface-2 { background-color: var(--color-surface-2); }
+  .border-border { border-color: var(--color-border); }
+  .border-brand-green { border-color: var(--color-brand-green); }
+}
