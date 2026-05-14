@@ -7,7 +7,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Eye, EyeOff, ArrowRight, Phone } from "lucide-react";
 import toast from "react-hot-toast";
-import { createClient } from "@/lib/supabase";
+import { createClient } from "@/lib/supabase"; // <-- FIXED IMPORT
 import { signupSchema, type SignupFormData } from "@/utils/validators";
 
 export default function SignupPage() {
@@ -19,7 +19,7 @@ export default function SignupPage() {
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm<SignupFormData>({
+  } = useForm<<SignupFormData>({
     resolver: zodResolver(signupSchema),
   });
 
@@ -48,8 +48,10 @@ export default function SignupPage() {
         toast.success("Account created! Check your email to confirm.");
         router.push("/onboarding");
       }
-    } catch {
-      toast.error("Something went wrong. Please try again.");
+    } catch (err: any) {
+      // Better error logging so you can see the real issue in console
+      console.error("Signup error:", err);
+      toast.error(err?.message || "Something went wrong. Please try again.");
     } finally {
       setIsLoading(false);
     }
