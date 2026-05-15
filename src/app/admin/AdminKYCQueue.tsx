@@ -3,17 +3,13 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
-import { CheckCircle, XCircle, User, Building } from "lucide-react";
+import { CheckCircle, XCircle } from "lucide-react";
 import { formatDate } from "@/utils/formatters";
 
 interface PendingHost {
-  id: string;
-  full_name: string;
-  phone: string;
-  bank_account_number: string;
-  account_name: string;
-  bank_code: string;
-  created_at: string;
+  id: string; full_name: string; phone: string;
+  bank_account_number: string; account_name: string;
+  bank_code: string; created_at: string;
 }
 
 export default function AdminKYCQueue({ hosts }: { hosts: PendingHost[] }) {
@@ -29,24 +25,18 @@ export default function AdminKYCQueue({ hosts }: { hosts: PendingHost[] }) {
         body: JSON.stringify({ host_id: hostId, action }),
       });
       const data = await res.json();
-      if (!res.ok) {
-        toast.error(data.error || "Action failed");
-        return;
-      }
+      if (!res.ok) { toast.error(data.error || "Action failed"); return; }
       toast.success(action === "verify" ? "Host verified ✓" : "Host rejected");
       router.refresh();
-    } catch {
-      toast.error("Something went wrong");
-    } finally {
-      setProcessing(null);
-    }
+    } catch { toast.error("Something went wrong"); }
+    finally { setProcessing(null); }
   };
 
   if (hosts.length === 0) {
     return (
-      <div className="py-12 text-center">
-        <CheckCircle size={32} className="text-green-500 mx-auto mb-3" />
-        <p className="text-text-muted">No pending verifications 🎉</p>
+      <div className="py-10 text-center">
+        <CheckCircle size={28} className="text-green-500 mx-auto mb-2" />
+        <p className="text-text-muted text-sm">No pending verifications 🎉</p>
       </div>
     );
   }
@@ -54,41 +44,33 @@ export default function AdminKYCQueue({ hosts }: { hosts: PendingHost[] }) {
   return (
     <div className="divide-y divide-border">
       {hosts.map((host) => (
-        <div key={host.id} className="px-6 py-4 flex items-center gap-4">
-          <div className="w-10 h-10 bg-surface-2 rounded-full flex items-center justify-center shrink-0">
-            <User size={18} className="text-text-muted" />
-          </div>
-          <div className="flex-1 min-w-0">
+        <div key={host.id} className="p-4 space-y-3">
+          {/* Host info — stacked on mobile */}
+          <div>
             <div className="font-medium text-text">{host.full_name}</div>
-            <div className="text-xs text-text-muted mt-0.5 flex items-center gap-3 flex-wrap">
-              <span>{host.phone}</span>
-              <span>·</span>
-              <span className="flex items-center gap-1">
-                <Building size={11} />
-                {host.account_name} – {host.bank_account_number}
-              </span>
-              <span>·</span>
-              <span>Applied {formatDate(host.created_at)}</span>
+            <div className="text-xs text-text-muted mt-1 space-y-0.5">
+              <div>📞 {host.phone}</div>
+              <div>🏦 {host.account_name} — {host.bank_account_number}</div>
+              <div>📅 Applied {formatDate(host.created_at)}</div>
             </div>
           </div>
-          <div className="flex gap-2 shrink-0">
+          {/* Action buttons — full width on mobile */}
+          <div className="flex gap-2">
             <button
               onClick={() => handleAction(host.id, "reject")}
               disabled={processing === host.id}
-              className="flex items-center gap-1.5 text-sm px-3 py-2 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50"
+              className="flex-1 flex items-center justify-center gap-1.5 text-sm py-2 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 disabled:opacity-50"
             >
               <XCircle size={14} /> Reject
             </button>
             <button
               onClick={() => handleAction(host.id, "verify")}
               disabled={processing === host.id}
-              className="flex items-center gap-1.5 text-sm px-3 py-2 rounded-xl bg-brand-green text-white hover:bg-brand-green-light transition-colors disabled:opacity-50"
+              className="flex-1 flex items-center justify-center gap-1.5 text-sm py-2 rounded-xl bg-brand-green text-white hover:bg-brand-green-light disabled:opacity-50"
             >
-              {processing === host.id ? (
-                <span className="w-3 h-3 border border-white/30 border-t-white rounded-full animate-spin" />
-              ) : (
-                <CheckCircle size={14} />
-              )}
+              {processing === host.id
+                ? <span className="w-3 h-3 border border-white/30 border-t-white rounded-full animate-spin" />
+                : <CheckCircle size={14} />}
               Verify
             </button>
           </div>

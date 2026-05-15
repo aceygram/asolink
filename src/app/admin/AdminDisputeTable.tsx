@@ -7,12 +7,8 @@ import { CheckCircle, RotateCcw } from "lucide-react";
 import { formatNaira, formatDate } from "@/utils/formatters";
 
 interface Dispute {
-  id: string;
-  guest_name: string;
-  guest_phone: string;
-  amount_paid: number;
-  status: string;
-  created_at: string;
+  id: string; guest_name: string; guest_phone: string;
+  amount_paid: number; status: string; created_at: string;
   events: { title: string; slug: string } | null;
 }
 
@@ -29,72 +25,55 @@ export default function AdminDisputeTable({ disputes }: { disputes: Dispute[] })
         body: JSON.stringify({ order_id: orderId, resolution }),
       });
       const data = await res.json();
-      if (!res.ok) {
-        toast.error(data.error || "Failed to resolve");
-        return;
-      }
-      toast.success(resolution === "refund" ? "Refund initiated" : "Funds released to host");
+      if (!res.ok) { toast.error(data.error || "Failed"); return; }
+      toast.success(resolution === "refund" ? "Refund initiated" : "Funds released");
       router.refresh();
-    } catch {
-      toast.error("Something went wrong");
-    } finally {
-      setProcessing(null);
-    }
+    } catch { toast.error("Something went wrong"); }
+    finally { setProcessing(null); }
   };
 
   if (disputes.length === 0) {
     return (
-      <div className="py-12 text-center">
-        <CheckCircle size={32} className="text-green-500 mx-auto mb-3" />
-        <p className="text-text-muted">No open disputes</p>
+      <div className="py-10 text-center">
+        <CheckCircle size={28} className="text-green-500 mx-auto mb-2" />
+        <p className="text-text-muted text-sm">No open disputes</p>
       </div>
     );
   }
 
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead className="bg-surface-2">
-          <tr>
-            {["Guest", "Event", "Amount", "Date", "Actions"].map((h) => (
-              <th key={h} className="text-left px-4 py-3 text-xs font-medium text-text-muted">{h}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border">
-          {disputes.map((d) => (
-            <tr key={d.id} className="hover:bg-surface-2/50">
-              <td className="px-4 py-3">
-                <div className="font-medium text-text">{d.guest_name}</div>
-                <div className="text-xs text-text-muted">{d.guest_phone}</div>
-              </td>
-              <td className="px-4 py-3 text-text-muted max-w-[200px] truncate">
-                {d.events?.title ?? "—"}
-              </td>
-              <td className="px-4 py-3 font-medium text-text">{formatNaira(d.amount_paid)}</td>
-              <td className="px-4 py-3 text-text-muted">{formatDate(d.created_at)}</td>
-              <td className="px-4 py-3">
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => handleResolve(d.id, "refund")}
-                    disabled={processing === d.id}
-                    className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-amber-200 text-amber-700 hover:bg-amber-50 transition-colors disabled:opacity-50"
-                  >
-                    <RotateCcw size={12} /> Refund
-                  </button>
-                  <button
-                    onClick={() => handleResolve(d.id, "release")}
-                    disabled={processing === d.id}
-                    className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-brand-green text-white hover:bg-brand-green-light transition-colors disabled:opacity-50"
-                  >
-                    <CheckCircle size={12} /> Release
-                  </button>
-                </div>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="divide-y divide-border">
+      {disputes.map((d) => (
+        <div key={d.id} className="p-4 space-y-3">
+          <div>
+            <div className="font-medium text-text">{d.guest_name}</div>
+            <div className="text-xs text-text-muted mt-1 space-y-0.5">
+              <div>📞 {d.guest_phone}</div>
+              {d.events && <div>🎊 {d.events.title}</div>}
+              <div>💰 {formatNaira(d.amount_paid)} · {formatDate(d.created_at)}</div>
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <button
+              onClick={() => handleResolve(d.id, "refund")}
+              disabled={processing === d.id}
+              className="flex-1 flex items-center justify-center gap-1.5 text-xs py-2 rounded-xl border border-amber-200 text-amber-700 hover:bg-amber-50 disabled:opacity-50"
+            >
+              <RotateCcw size={12} /> Refund guest
+            </button>
+            <button
+              onClick={() => handleResolve(d.id, "release")}
+              disabled={processing === d.id}
+              className="flex-1 flex items-center justify-center gap-1.5 text-xs py-2 rounded-xl bg-brand-green text-white hover:bg-brand-green-light disabled:opacity-50"
+            >
+              {processing === d.id
+                ? <span className="w-3 h-3 border border-white/30 border-t-white rounded-full animate-spin" />
+                : <CheckCircle size={12} />}
+              Release to host
+            </button>
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

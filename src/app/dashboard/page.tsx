@@ -146,10 +146,13 @@ export default async function DashboardPage() {
           <Link href="/" className="font-display text-xl font-bold text-brand-green">
             Aso<span className="text-brand-gold">Link</span>
           </Link>
-          <div className="flex items-center gap-4">
-            <span className="text-sm text-text-muted hidden sm:block">
-              Hi, {host.full_name.split(" ")[0]} 👋
-            </span>
+          <div className="flex items-center gap-3">
+            <Link href="/dashboard/profile" className="text-sm text-text-muted hover:text-text hidden sm:flex items-center gap-1.5 transition-colors">
+              <span>Hi, {host.full_name.split(" ")[0]} 👋</span>
+            </Link>
+            <Link href="/dashboard/profile" className="sm:hidden w-8 h-8 bg-brand-green/10 rounded-full flex items-center justify-center text-brand-green font-bold text-sm">
+              {host.full_name.charAt(0).toUpperCase()}
+            </Link>
             <LogoutButton />
           </div>
         </div>

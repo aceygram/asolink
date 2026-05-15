@@ -1,8 +1,3 @@
-// ============================================================
-// POST /api/create-event
-// Auth required. Creates an event and returns the shareable link.
-// ============================================================
-
 import { NextRequest, NextResponse } from "next/server";
 import { createServerComponentClient, createAdminClient } from "@/lib/supabase-server";
 import { createEventSchema } from "@/utils/validators";
@@ -11,40 +6,35 @@ import { rateLimit, getClientIP } from "@/lib/rate-limit";
 
 export async function POST(request: NextRequest) {
   try {
-    // ── Auth check ────────────────────────────────────────
     const supabase = await createServerComponentClient();
     const { data: { user }, error: authError } = await supabase.auth.getUser();
+    if (authError || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    if (authError || !user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    // ── Rate limit: 10 events per hour per user ────────────
     const ip = getClientIP(request);
     const { allowed } = rateLimit(`create-event:${user.id}:${ip}`, 10, 60 * 60 * 1000);
-    if (!allowed) {
-      return NextResponse.json({ error: "Too many requests" }, { status: 429 });
-    }
+    if (!allowed) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
 
-    // ── Parse & validate body ─────────────────────────────
-    let body: unknown;
+    let rawBody: Record<string, unknown>;
     try {
-      body = await request.json();
+      rawBody = await request.json();
     } catch {
       return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
     }
 
-    const result = createEventSchema.safeParse(body);
+    // ── Validate form fields (Zod strips unknown keys, so extract image URL first) ──
+    const fabricImageUrl = typeof rawBody.fabric_image_url === "string"
+      ? rawBody.fabric_image_url
+      : null;
+
+    const result = createEventSchema.safeParse(rawBody);
     if (!result.success) {
       return NextResponse.json(
         { error: "Validation failed", details: result.error.flatten() },
         { status: 422 }
       );
     }
-
     const data = result.data;
 
-    // ── Check host KYC status ─────────────────────────────
     const admin = createAdminClient();
     const { data: host } = await admin
       .from("hosts")
@@ -59,14 +49,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // ── Enforce free tier: max 1 active event ─────────────
     if (host.subscription_tier === "free") {
       const { count } = await admin
         .from("events")
         .select("id", { count: "exact", head: true })
         .eq("host_id", user.id)
         .eq("status", "active");
-
       if ((count ?? 0) >= 1) {
         return NextResponse.json(
           { error: "Free tier allows 1 active event. Upgrade to Premium for unlimited events." },
@@ -75,22 +63,16 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // ── Generate unique slug ───────────────────────────────
+    // ── Generate unique slug ──────────────────────────────
     let slug = generateSlug(data.title);
-    let slugAttempts = 0;
-    while (slugAttempts < 5) {
+    for (let i = 0; i < 5; i++) {
       const { data: existing } = await admin
-        .from("events")
-        .select("id")
-        .eq("slug", slug)
-        .maybeSingle();
-
+        .from("events").select("id").eq("slug", slug).maybeSingle();
       if (!existing) break;
-      slug = generateSlug(data.title); // regenerate with new suffix
-      slugAttempts++;
+      slug = generateSlug(data.title);
     }
 
-    // ── Insert event ──────────────────────────────────────
+    // ── Insert — now includes fabric_image_url ────────────
     const { data: newEvent, error: insertError } = await admin
       .from("events")
       .insert({
@@ -98,10 +80,10 @@ export async function POST(request: NextRequest) {
         title: data.title,
         description: data.description ?? null,
         slug,
+        fabric_image_url: fabricImageUrl,           // ← FIXED: was missing
         price_per_unit: nairaToKobo(data.price_naira),
         delivery_fee: data.delivery_enabled && data.delivery_fee_naira !== undefined
-          ? nairaToKobo(data.delivery_fee_naira)
-          : null,
+          ? nairaToKobo(data.delivery_fee_naira) : null,
         deadline: new Date(data.deadline).toISOString(),
         pickup_address: data.pickup_address,
         size_options: data.size_options,
@@ -116,13 +98,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Failed to create event" }, { status: 500 });
     }
 
-    const shareUrl = `${process.env.NEXT_PUBLIC_APP_URL}/e/${newEvent.slug}`;
-
     return NextResponse.json({
       success: true,
       event_id: newEvent.id,
       slug: newEvent.slug,
-      share_url: shareUrl,
+      share_url: `${process.env.NEXT_PUBLIC_APP_URL}/e/${newEvent.slug}`,
     });
   } catch (err) {
     console.error("[create-event] Unexpected error:", err);
