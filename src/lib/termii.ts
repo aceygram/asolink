@@ -178,3 +178,20 @@ export async function sendOTP({
   const message = `Your AsoLink verification code is ${otp}. Valid for 10 minutes. Do not share.`;
   return sendMessage(phone, message);
 }
+
+/**
+ * Send a plain alert SMS to the admin phone.
+ * Used for webhook health alerts and critical system events.
+ */
+export async function sendAdminAlert({
+  message,
+}: {
+  message: string;
+}) {
+  const adminPhone = process.env.ADMIN_PHONE;
+  if (!adminPhone) {
+    console.warn("[termii] ADMIN_PHONE not set — skipping admin alert");
+    return { success: false, error: "ADMIN_PHONE not configured" };
+  }
+  return sendMessage(adminPhone, `AsoLink Alert: ${message}`);
+}
