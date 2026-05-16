@@ -96,6 +96,16 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           </div>
         </div>
 
+        {/* Receipt link — visible when paid */}
+        {isPaid && (
+          <div className="flex justify-end">
+            <a href={`/order/${order.id}/receipt`}
+              className="flex items-center gap-1.5 text-sm text-brand-green hover:underline">
+              🧾 View printable receipt
+            </a>
+          </div>
+        )}
+
         {/* Order details */}
         <div className="card p-5 space-y-4">
           <h1 className="font-display text-xl font-bold text-text">{order.event?.title}</h1>
