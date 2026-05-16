@@ -260,3 +260,5 @@ export default function EditEventPage({ params }: { params: Promise<{ id: string
     </div>
   );
 }
+
+
