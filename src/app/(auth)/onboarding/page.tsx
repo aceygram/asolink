@@ -59,11 +59,26 @@ function StepIndicator({ currentStep }: { currentStep: number }) {
 
 // ── Step 1: Personal Details ──────────────────────────────
 function Step1({ onNext }: { onNext: (data: HostProfileFormData) => void }) {
+  const [defaultPhone, setDefaultPhone] = useState("");
+
+  useEffect(() => {
+    // Only runs client-side — safely prefill phone from signup metadata
+    try {
+      const supabase = createClient();
+      supabase.auth.getUser().then(({ data: { user } }) => {
+        if (user?.user_metadata?.phone) setDefaultPhone(user.user_metadata.phone);
+      });
+    } catch { /* env vars not available during SSR */ }
+  }, []);
+
   const {
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm<HostProfileFormData>({ resolver: zodResolver(hostProfileSchema) });
+  } = useForm<HostProfileFormData>({
+    resolver: zodResolver(hostProfileSchema),
+    values: { full_name: "", phone: defaultPhone },
+  });
 
   return (
     <form onSubmit={handleSubmit(onNext)} className="flex flex-col gap-5">
@@ -280,10 +295,14 @@ export default function OnboardingPage() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) { router.push("/login"); return; }
 
+      // Get the bank name from the select element for storage
+      const bankSelect = document.querySelector('select[name="bank_code"]') as HTMLSelectElement;
+      const bankName = bankSelect?.options[bankSelect.selectedIndex]?.text ?? "";
+
       const res = await fetch("/api/onboarding", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...profileData, ...kycData }),
+        body: JSON.stringify({ ...profileData, ...kycData, bank_name: bankName }),
       });
 
       const result = await res.json();

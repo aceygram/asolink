@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase-server";
 import { rateLimit, getClientIP } from "@/lib/rate-limit";
+import { emailAdminNewDispute } from "@/lib/email";
 import { z } from "zod";
 
 const schema = z.object({ order_id: z.string().uuid() });
@@ -22,23 +23,29 @@ export async function POST(request: NextRequest) {
 
   const { data: order } = await admin
     .from("orders")
-    .select("id, status")
+    .select("id, status, guest_name, amount_paid, event_id")
     .eq("id", order_id)
     .single();
 
   if (!order) return NextResponse.json({ error: "Order not found" }, { status: 404 });
 
-  if (!["paid", "confirmed"].includes(order.status)) {
-    return NextResponse.json(
-      { error: "Disputes can only be raised on paid orders" },
-      { status: 400 }
-    );
+  if (!["paid", "confirmed", "dispatched"].includes(order.status)) {
+    return NextResponse.json({ error: "Disputes can only be raised on paid orders" }, { status: 400 });
   }
 
-  await admin
-    .from("orders")
-    .update({ status: "disputed" })
-    .eq("id", order_id);
+  await admin.from("orders").update({ status: "disputed" }).eq("id", order_id);
+
+  // Get event title for the email
+  const { data: event } = await admin
+    .from("events").select("title").eq("id", order.event_id).single();
+
+  // Email admin
+  emailAdminNewDispute({
+    guestName: order.guest_name,
+    eventTitle: event?.title ?? "Unknown Event",
+    orderId: order_id,
+    amount: order.amount_paid,
+  }).catch(console.error);
 
   return NextResponse.json({ success: true });
 }

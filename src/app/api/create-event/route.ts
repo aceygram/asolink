@@ -98,11 +98,36 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Failed to create event" }, { status: 500 });
     }
 
+    const shareUrl = `${process.env.NEXT_PUBLIC_APP_URL}/e/${newEvent.slug}`;
+
+    // Notify host via email + WhatsApp with the event link
+    const { data: hostProfile } = await admin.from("hosts").select("full_name, phone").eq("id", user.id).single();
+    if (hostProfile) {
+      const { emailHostEventCreated } = await import("@/lib/email");
+      const { notifyHostEventCreated } = await import("@/lib/termii");
+
+      emailHostEventCreated({
+        to: user.email ?? "",
+        hostName: hostProfile.full_name,
+        eventTitle: data.title,
+        shareUrl,
+      }).catch(console.error);
+
+      if (hostProfile.phone) {
+        notifyHostEventCreated({
+          phone: hostProfile.phone,
+          hostName: hostProfile.full_name,
+          eventTitle: data.title,
+          shareUrl,
+        }).catch(console.error);
+      }
+    }
+
     return NextResponse.json({
       success: true,
       event_id: newEvent.id,
       slug: newEvent.slug,
-      share_url: `${process.env.NEXT_PUBLIC_APP_URL}/e/${newEvent.slug}`,
+      share_url: shareUrl,
     });
   } catch (err) {
     console.error("[create-event] Unexpected error:", err);
