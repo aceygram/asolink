@@ -4,6 +4,7 @@ import { useEffect, useState, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { CheckCircle, XCircle, Clock, ArrowRight } from "lucide-react";
+import Logo from "@/components/Logo";
 
 type Status = "loading" | "success" | "failed" | "pending";
 
@@ -55,9 +56,7 @@ export default function PaymentVerifyPage() {
   return (
     <div className="min-h-screen bg-surface flex flex-col">
       <div className="p-6 border-b border-border bg-white">
-        <Link href="/" className="font-display text-xl font-bold text-brand-green">
-          Aso<span className="text-brand-gold">Link</span>
-        </Link>
+          <Logo href="/" size="md" />
       </div>
 
       <div className="flex-1 flex items-center justify-center px-4 py-12">
