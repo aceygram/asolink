@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, use } from "react";
+import { useState, useEffect } from "react";
+import { useParams } from "next/navigation";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useForm, Controller } from "react-hook-form";
@@ -42,8 +43,9 @@ function SizeSelector({ value, onChange }: { value: string[]; onChange: (v: stri
   );
 }
 
-export default function EditEventPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = use(params);
+export default function EditEventPage() {
+  const params = useParams();
+  const id = params.id as string;
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
@@ -260,5 +262,3 @@ export default function EditEventPage({ params }: { params: Promise<{ id: string
     </div>
   );
 }
-
-
