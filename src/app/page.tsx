@@ -1,818 +1,417 @@
-import { useState, useEffect, useRef } from "react";
+"use client";
+
 import Link from "next/link";
-import Image from "next/image";
 import Logo from "@/components/Logo";
+import { useState, useEffect } from "react";
 import {
-  ArrowRight, Menu, X, MessageCircle, Link2, Share2, CreditCard,
-  CheckCircle, Clock, Truck, Star, Quote, Check, Wallet,
-  Banknote, Smartphone, ShieldCheck, Zap, ChevronDown,
-  Users, Heart, Instagram, Twitter, Mail, Phone,
+  Link2,
+  ShoppingBag,
+  CreditCard,
+  Truck,
+  CheckCircle,
+  Star,
+  ArrowRight,
+  Smartphone,
+  Shield,
+  Zap,
+  ChevronDown,
 } from "lucide-react";
 
-// ── WhatsApp SVG icon (not in lucide) ────────────────────
-function WhatsAppIcon({ size = 20, className = "" }: { size?: number; className?: string }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className}>
-      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
-    </svg>
-  );
+// ── Countdown Hook ────────────────────────────────────────
+function useCountdown() {
+  const [time, setTime] = useState({ hours: 2, minutes: 47, seconds: 23 });
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setTime((prev) => {
+        let { hours, minutes, seconds } = prev;
+        seconds--;
+        if (seconds < 0) { seconds = 59; minutes--; }
+        if (minutes < 0) { minutes = 59; hours--; }
+        if (hours < 0) { hours = 2; minutes = 47; seconds = 23; }
+        return { hours, minutes, seconds };
+      });
+    }, 1000);
+    return () => clearInterval(interval);
+  }, []);
+  return time;
 }
 
-// ── Animated counter on scroll ───────────────────────────
-function AnimatedStat({ value, suffix, label, duration = 2000 }: {
-  value: number; suffix: string; label: string; duration?: number;
-}) {
-  const [count, setCount] = useState(0);
-  const [visible, setVisible] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const obs = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setVisible(true); obs.disconnect(); } }, { threshold: 0.1 });
-    if (ref.current) obs.observe(ref.current);
-    return () => obs.disconnect();
-  }, []);
-
-  useEffect(() => {
-    if (!visible) return;
-    let startTime: number;
-    const animate = (ts: number) => {
-      if (!startTime) startTime = ts;
-      const progress = Math.min((ts - startTime) / duration, 1);
-      setCount(Math.floor(progress * value));
-      if (progress < 1) requestAnimationFrame(animate);
-    };
-    requestAnimationFrame(animate);
-  }, [visible, value, duration]);
-
+// ── Animated counter ──────────────────────────────────────
+function AnimatedStat({ value, label }: { value: string; label: string }) {
   return (
-    <div ref={ref} className="text-center">
-      <div className="font-display text-4xl md:text-5xl font-bold text-white mb-2">
-        {count.toLocaleString()}{suffix}
-      </div>
-      <p className="text-white/75 text-sm md:text-base">{label}</p>
+    <div className="text-center">
+      <div className="font-display text-3xl md:text-4xl font-bold text-brand-green">{value}</div>
+      <div className="text-sm text-text-muted mt-1">{label}</div>
     </div>
   );
 }
 
-// ── Countdown hook ────────────────────────────────────────
-function useCountdown() {
-  const [t, setT] = useState({ h: 2, m: 47, s: 23 });
-  useEffect(() => {
-    const id = setInterval(() => {
-      setT((p) => {
-        let { h, m, s } = p;
-        s--; if (s < 0) { s = 59; m--; } if (m < 0) { m = 59; h--; } if (h < 0) { h = 2; m = 47; s = 23; }
-        return { h, m, s };
-      });
-    }, 1000);
-    return () => clearInterval(id);
-  }, []);
-  return t;
-}
-
-// ── NAVBAR ────────────────────────────────────────────────
-function Navbar() {
-  const [open, setOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
-    const fn = () => setScrolled(window.scrollY > 20);
-    window.addEventListener("scroll", fn);
-    return () => window.removeEventListener("scroll", fn);
-  }, []);
-
+// ── Testimonial card ──────────────────────────────────────
+function Testimonial({ name, role, text, emoji }: { name: string; role: string; text: string; emoji: string }) {
   return (
-    <nav className={`fixed top-0 inset-x-0 z-50 transition-all duration-300 ${scrolled ? "bg-white/95 backdrop-blur-md shadow-sm border-b border-border" : "bg-transparent"}`}>
-      <div className="max-w-6xl mx-auto px-4">
-        <div className="flex items-center justify-between h-16">
-          <Logo href="/" size="md" />
-
-          {/* Desktop links */}
-          <div className="hidden md:flex items-center gap-7">
-            {["#how-it-works:How it Works", "#pricing:Pricing", "#testimonials:Testimonials"].map((item) => {
-              const [href, label] = item.split(":");
-              return (
-                <a key={href} href={href} className="text-sm text-text-muted hover:text-text transition-colors font-medium">{label}</a>
-              );
-            })}
-          </div>
-
-          <div className="hidden md:flex items-center gap-3">
-            <Link href="/login" className="text-sm font-medium text-text-muted hover:text-text px-3 py-2 rounded-xl transition-colors">Log in</Link>
-            <Link href="/signup" className="btn-primary text-sm py-2 px-5 flex items-center gap-2">
-              <ArrowRight size={16} /> Get started free
-            </Link>
-          </div>
-
-          <button className="md:hidden p-2 rounded-xl hover:bg-surface-2" onClick={() => setOpen(!open)}>
-            {open ? <X size={22} /> : <Menu size={22} />}
-          </button>
-        </div>
-
-        {/* Mobile menu */}
-        {open && (
-          <div className="md:hidden py-4 border-t border-border bg-white/95 backdrop-blur-md">
-            <div className="flex flex-col gap-3 pb-4">
-              {["#how-it-works:How it Works", "#pricing:Pricing", "#testimonials:Testimonials"].map((item) => {
-                const [href, label] = item.split(":");
-                return <a key={href} href={href} onClick={() => setOpen(false)} className="text-sm text-text-muted hover:text-text py-1">{label}</a>;
-              })}
-            </div>
-            <div className="flex flex-col gap-2 pt-3 border-t border-border">
-              <Link href="/login" className="text-sm text-text-muted text-center py-2">Log in</Link>
-              <Link href="/signup" className="btn-primary text-sm text-center py-3 flex items-center justify-center gap-2">
-                <ArrowRight size={16} /> Get started free
-              </Link>
-            </div>
-          </div>
-        )}
+    <div className="card p-6 flex flex-col gap-4">
+      <div className="text-3xl">{emoji}</div>
+      <p className="text-text-muted leading-relaxed">&ldquo;{text}&rdquo;</p>
+      <div>
+        <div className="font-semibold text-text">{name}</div>
+        <div className="text-sm text-text-muted">{role}</div>
       </div>
-    </nav>
+      <div className="flex gap-1">
+        {[...Array(5)].map((_, i) => (
+          <Star key={i} size={14} className="fill-brand-gold text-brand-gold" />
+        ))}
+      </div>
+    </div>
   );
 }
 
-// ── HERO ──────────────────────────────────────────────────
-function Hero() {
-  const t = useCountdown();
-  const pad = (n: number) => String(n).padStart(2, "0");
+// ── Pricing Card ──────────────────────────────────────────
+function PricingCard({
+  name, price, period, features, cta, highlight, badge,
+}: {
+  name: string; price: string; period: string; features: string[];
+  cta: string; highlight?: boolean; badge?: string;
+}) {
+  return (
+    <div
+      className={`rounded-2xl p-8 flex flex-col gap-6 relative ${
+        highlight
+          ? "bg-brand-green text-white shadow-green"
+          : "bg-white border border-border"
+      }`}
+    >
+      {badge && (
+        <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-brand-gold text-white text-xs font-bold px-3 py-1 rounded-full">
+          {badge}
+        </span>
+      )}
+      <div>
+        <div className={`text-sm font-medium mb-2 ${highlight ? "text-white/70" : "text-text-muted"}`}>{name}</div>
+        <div className="flex items-end gap-1">
+          <span className="font-display text-4xl font-bold">{price}</span>
+          <span className={`text-sm mb-2 ${highlight ? "text-white/70" : "text-text-muted"}`}>{period}</span>
+        </div>
+      </div>
+      <ul className="flex flex-col gap-3 flex-1">
+        {features.map((f) => (
+          <li key={f} className="flex items-start gap-2">
+            <CheckCircle size={16} className={`mt-0.5 shrink-0 ${highlight ? "text-white/80" : "text-brand-green"}`} />
+            <span className={`text-sm ${highlight ? "text-white/90" : "text-text-muted"}`}>{f}</span>
+          </li>
+        ))}
+      </ul>
+      <Link
+        href="/signup"
+        className={`text-center font-semibold py-3 px-6 rounded-xl transition-all active:scale-95 ${
+          highlight
+            ? "bg-white text-brand-green hover:bg-white/90"
+            : "bg-brand-green text-white hover:bg-brand-green-light"
+        }`}
+      >
+        {cta}
+      </Link>
+    </div>
+  );
+}
+
+// ── Main Landing Page ─────────────────────────────────────
+export default function LandingPage() {
+  const countdown = useCountdown();
 
   return (
-    <section className="relative min-h-screen flex items-center pt-16 overflow-hidden">
-      {/* Adire pattern background */}
-      <div className="absolute inset-0 bg-surface adire-pattern" />
-      {/* Radial gradient overlay */}
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_rgba(13,110,75,0.12)_0%,_transparent_60%)]" />
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_bottom_left,_rgba(200,149,42,0.08)_0%,_transparent_60%)]" />
+    <div className="min-h-screen bg-surface">
+      {/* ── Nav ────────────────────────────────────────── */}
+      <nav className="sticky top-0 z-50 bg-white/80 backdrop-blur-md border-b border-border">
+        <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
+          <Logo href="/" size="lg" />
+          <div className="hidden md:flex items-center gap-6">
+            <Link href="#how-it-works" className="text-sm text-text-muted hover:text-text transition-colors">How it works</Link>
+            <Link href="#pricing" className="text-sm text-text-muted hover:text-text transition-colors">Pricing</Link>
+          </div>
+          <div className="flex items-center gap-3">
+            <Link href="/login" className="text-sm font-medium text-text-muted hover:text-text">Log in</Link>
+            <Link href="/signup" className="btn-primary text-sm py-2 px-4">
+              Start Free
+            </Link>
+          </div>
+        </div>
+      </nav>
 
-      <div className="relative max-w-6xl mx-auto px-4 py-20 md:py-28 w-full">
-        <div className="grid lg:grid-cols-2 gap-12 items-center">
-
-          {/* Left — copy */}
-          <div className="text-center lg:text-left order-2 lg:order-1">
+      {/* ── Hero ───────────────────────────────────────── */}
+      <section className="relative overflow-hidden adire-pattern">
+        <div className="max-w-6xl mx-auto px-4 pt-20 pb-24 md:pt-32 md:pb-40">
+          <div className="max-w-3xl">
             {/* Badge */}
-            <div className="inline-flex items-center gap-2 bg-brand-green/10 text-brand-green text-sm font-semibold px-4 py-2 rounded-full mb-6 border border-brand-green/20">
-              <WhatsAppIcon size={16} className="text-[#25D366]" />
-              Built for WhatsApp sharing
+            <div className="inline-flex items-center gap-2 bg-brand-green/10 text-brand-green text-sm font-medium px-4 py-2 rounded-full mb-6">
+              <Zap size={14} className="fill-brand-green" />
+              Trusted by 2,000+ Nigerian event hosts
             </div>
 
-            <h1 className="font-display text-4xl md:text-5xl lg:text-6xl font-bold text-text leading-[1.1] mb-6">
-              Collect Aso-Ebi Money.{" "}
-              <span className="text-brand-green relative inline-block">
-                Not Headaches.
-                <svg className="absolute -bottom-1 left-0 w-full" viewBox="0 0 300 8" fill="none">
-                  <path d="M0 4 Q75 0 150 4 Q225 8 300 4" stroke="#C8952A" strokeWidth="3" strokeLinecap="round" fill="none"/>
+            {/* Headline */}
+            <h1 className="font-display text-4xl md:text-6xl font-bold text-text leading-[1.1] mb-6">
+              Stop chasing people for{" "}
+              <span className="text-brand-green relative">
+                Aso-Ebi money
+                <svg className="absolute -bottom-2 left-0 w-full" viewBox="0 0 200 10" fill="none">
+                  <path d="M0 5 Q100 0 200 5" stroke="#C8952A" strokeWidth="3" strokeLinecap="round"/>
                 </svg>
               </span>
             </h1>
 
-            <p className="text-lg md:text-xl text-text-muted leading-relaxed mb-8 max-w-xl mx-auto lg:mx-0">
-              Share one link on WhatsApp. Your guests pick their sizes, pay instantly via card, transfer or USSD — and you track everything in real time. No more spreadsheets, no more chasing.
+            <p className="text-lg md:text-xl text-text-muted leading-relaxed mb-10 max-w-xl">
+              Create your event, share a link, collect payments automatically. 
+              No more WhatsApp spreadsheets. No more manual bank transfers.
             </p>
 
-            <div className="flex flex-col sm:flex-row gap-3 justify-center lg:justify-start">
-              <Link href="/signup" className="btn-primary text-base py-4 px-8 flex items-center justify-center gap-2">
-                Create your event free <ArrowRight size={20} />
+            <div className="flex flex-col sm:flex-row gap-3">
+              <Link href="/signup" className="btn-primary text-base inline-flex items-center justify-center gap-2">
+                Create Your First Event <ArrowRight size={18} />
               </Link>
-              <a href="#how-it-works" className="btn-secondary text-base py-4 px-8 flex items-center justify-center gap-2">
-                <ChevronDown size={20} /> See how it works
-              </a>
-            </div>
-
-            <p className="text-xs text-text-muted mt-5 flex items-center justify-center lg:justify-start gap-1">
-              <ShieldCheck size={14} className="text-brand-green" />
-              No signup required to view your event — free for basic use
-            </p>
-          </div>
-
-          {/* Right — bride image + floating cards */}
-          <div className="relative order-1 lg:order-2">
-            <div className="relative aspect-[4/5] max-w-sm mx-auto lg:max-w-none">
-              {/* Glow blobs */}
-              <div className="absolute -top-6 -left-6 w-32 h-32 bg-brand-green/20 rounded-full blur-3xl" />
-              <div className="absolute -bottom-6 -right-6 w-40 h-40 bg-brand-gold/20 rounded-full blur-3xl" />
-
-              {/* Main bride image — swap /images/hero-bride.jpg with your photo */}
-              <div className="relative rounded-3xl overflow-hidden shadow-2xl border-4 border-white ring-1 ring-brand-green/20">
-                <div className="absolute inset-0 bg-gradient-to-br from-brand-green/20 to-brand-gold/10 flex items-end justify-center pb-8">
-                  {/* Placeholder silhouette — replace with real bride photo */}
-                  <svg viewBox="0 0 200 260" className="w-full h-full absolute inset-0" fill="none">
-                    <rect width="200" height="260" fill="url(#heroGrad)"/>
-                    <defs>
-                      <linearGradient id="heroGrad" x1="0" y1="0" x2="200" y2="260" gradientUnits="userSpaceOnUse">
-                        <stop offset="0%" stopColor="#0D6E4B" stopOpacity="0.15"/>
-                        <stop offset="100%" stopColor="#C8952A" stopOpacity="0.25"/>
-                      </linearGradient>
-                    </defs>
-                    {/* Stylised fabric/Adire pattern */}
-                    <circle cx="100" cy="260" r="120" fill="#0D6E4B" fillOpacity="0.08"/>
-                    <circle cx="100" cy="260" r="80" fill="#0D6E4B" fillOpacity="0.06"/>
-                    {/* Person silhouette */}
-                    <ellipse cx="100" cy="70" rx="28" ry="32" fill="#0D6E4B" fillOpacity="0.5"/>
-                    <path d="M60 260 C60 180 75 155 100 150 C125 155 140 180 140 260Z" fill="#0D6E4B" fillOpacity="0.45"/>
-                    <path d="M60 175 C45 185 42 210 48 230 L60 225Z" fill="#0D6E4B" fillOpacity="0.35"/>
-                    <path d="M140 175 C155 185 158 210 152 230 L140 225Z" fill="#0D6E4B" fillOpacity="0.35"/>
-                    {/* Gele head-tie suggestion */}
-                    <ellipse cx="100" cy="52" rx="35" ry="18" fill="#C8952A" fillOpacity="0.6"/>
-                    <path d="M65 52 Q100 35 135 52 L130 58 Q100 44 70 58Z" fill="#C8952A" fillOpacity="0.5"/>
-                  </svg>
-                  {/* 
-                    TO REPLACE: Drop your bride photo at /public/images/hero-bride.jpg
-                    Then uncomment this Image tag and remove the SVG above:
-                    <Image src="/images/hero-bride.jpg" alt="Happy Nigerian bride in Aso-Ebi" fill className="object-cover" priority />
-                  */}
-                </div>
-                <div className="aspect-[4/5]" />
-              </div>
-
-              {/* Floating card — payment received */}
-              <div className="absolute -left-4 md:-left-8 top-1/4 bg-white rounded-2xl shadow-card-hover p-3.5 border border-border animate-pulse">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-brand-green/15 rounded-full flex items-center justify-center shrink-0">
-                    <Banknote size={20} className="text-brand-green" />
-                  </div>
-                  <div>
-                    <p className="text-xs text-text-muted">Payment received</p>
-                    <p className="font-bold text-text">₦25,000</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Floating card — WhatsApp shared */}
-              <div className="absolute -right-4 md:-right-8 bottom-1/4 bg-white rounded-2xl shadow-card-hover p-3.5 border border-border">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-[#25D366]/15 rounded-full flex items-center justify-center shrink-0">
-                    <WhatsAppIcon size={20} className="text-[#25D366]" />
-                  </div>
-                  <div>
-                    <p className="text-xs text-text-muted">Shared via WhatsApp</p>
-                    <p className="font-bold text-text">12 guests paid</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Floating card — countdown */}
-              <div className="absolute left-1/2 -translate-x-1/2 -bottom-5 bg-amber-50 border border-amber-200 rounded-2xl px-4 py-2.5 shadow-card">
-                <div className="flex items-center gap-2">
-                  <Clock size={16} className="text-amber-600 shrink-0" />
-                  <span className="text-xs text-amber-700 font-semibold">
-                    {pad(t.h)}:{pad(t.m)}:{pad(t.s)} left to pay
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ── STATS ─────────────────────────────────────────────────
-function Stats() {
-  const items = [
-    { value: 5000, suffix: "+", label: "Weddings Powered" },
-    { value: 840, suffix: "M+", label: "Naira Collected" },
-    { value: 98, suffix: "%", label: "Payment Success Rate" },
-    { value: 24, suffix: "hrs", label: "Average Collection Time" },
-  ];
-  return (
-    <section className="py-16 bg-brand-green">
-      <div className="max-w-6xl mx-auto px-4">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-8 md:gap-12">
-          {items.map((s) => <AnimatedStat key={s.label} {...s} />)}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ── HOW IT WORKS ──────────────────────────────────────────
-function HowItWorks() {
-  const steps = [
-    {
-      icon: Link2,
-      step: "01",
-      title: "Create your event link",
-      desc: "Set up your Aso-Ebi in minutes — upload the fabric photo, set price and sizes, add a deadline. Your shareable link is ready instantly.",
-    },
-    {
-      icon: Share2,
-      step: "02",
-      title: "Share on WhatsApp",
-      desc: "Drop your link in the wedding group chat. Guests click, pick their size and pay — all without leaving their phone.",
-    },
-    {
-      icon: CreditCard,
-      step: "03",
-      title: "Collect payments",
-      desc: "Guests pay via card, bank transfer or USSD. Every payment is confirmed by SMS receipt immediately — no delays.",
-    },
-    {
-      icon: Truck,
-      step: "04",
-      title: "Deliver and get paid",
-      desc: "Mark fabric as dispatched, guests confirm receipt, funds land in your bank account. Export the full order list for your tailor.",
-    },
-  ];
-
-  return (
-    <section id="how-it-works" className="py-20 md:py-28 bg-surface-2">
-      <div className="max-w-6xl mx-auto px-4">
-        <div className="text-center mb-14">
-          <div className="text-sm font-bold text-brand-green uppercase tracking-widest mb-3">How it works</div>
-          <h2 className="font-display text-3xl md:text-4xl lg:text-5xl font-bold text-text mb-4">
-            Three Minutes. One Link.{" "}
-            <span className="text-brand-green">Zero Stress.</span>
-          </h2>
-          <p className="text-text-muted text-lg max-w-2xl mx-auto">
-            No more endless WhatsApp messages asking who has paid. Let AsoLink handle the heavy lifting.
-          </p>
-        </div>
-
-        <div className="grid md:grid-cols-4 gap-5">
-          {steps.map(({ icon: Icon, step, title, desc }, i) => (
-            <div key={step} className="relative">
-              <div className="bg-white rounded-2xl p-7 h-full border border-border shadow-sm hover:shadow-card-hover transition-all">
-                <div className="flex items-center gap-3 mb-5">
-                  <div className="w-12 h-12 bg-brand-green/10 rounded-2xl flex items-center justify-center shrink-0">
-                    <Icon size={22} className="text-brand-green" />
-                  </div>
-                  <span className="font-display text-4xl font-bold text-brand-gold/60">{step}</span>
-                </div>
-                <h3 className="font-display text-lg font-bold text-text mb-2">{title}</h3>
-                <p className="text-text-muted text-sm leading-relaxed">{desc}</p>
-              </div>
-              {/* Connector arrow */}
-              {i < steps.length - 1 && (
-                <div className="hidden md:flex absolute top-1/2 -right-3 -translate-y-1/2 z-10 w-6 h-6 bg-white border border-border rounded-full items-center justify-center shadow-sm">
-                  <ArrowRight size={12} className="text-brand-gold" />
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ── WHATSAPP SECTION ──────────────────────────────────────
-function WhatsAppSection() {
-  const features = [
-    { icon: Share2, text: "One-tap link sharing to any WhatsApp group" },
-    { icon: Smartphone, text: "Guests pay from their phones — no app download needed" },
-    { icon: MessageCircle, text: "Instant WhatsApp receipt sent to guest after payment" },
-    { icon: Bell, text: "Automatic payment reminders 24h before deadline" },
-    { icon: Users, text: "Track exactly who paid and who still owes" },
-  ];
-
-  return (
-    <section className="py-20 md:py-28 bg-white overflow-hidden">
-      <div className="max-w-6xl mx-auto px-4">
-        <div className="grid lg:grid-cols-2 gap-16 items-center">
-          {/* Phone mockup */}
-          <div className="relative flex justify-center order-2 lg:order-1">
-            {/* Glow */}
-            <div className="absolute inset-0 bg-[#25D366]/10 rounded-full blur-3xl scale-75" />
-
-            {/* Phone frame */}
-            <div className="relative w-64 md:w-72">
-              <div className="bg-[#1A1A1A] rounded-[3rem] p-2 shadow-2xl ring-4 ring-black/10">
-                <div className="bg-[#E5DDD5] rounded-[2.5rem] overflow-hidden">
-                  {/* Status bar */}
-                  <div className="bg-[#075E54] px-5 pt-4 pb-3">
-                    <div className="flex items-center gap-3 mb-3">
-                      <div className="w-9 h-9 bg-white/20 rounded-full flex items-center justify-center shrink-0">
-                        <Users size={16} className="text-white" />
-                      </div>
-                      <div className="flex-1">
-                        <div className="text-white font-semibold text-sm">Chioma Weds Emeka</div>
-                        <div className="text-white/70 text-xs">48 members</div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Chat messages */}
-                  <div className="p-3 space-y-3 bg-[#E5DDD5] min-h-[320px]">
-                    {/* Host message */}
-                    <div className="flex justify-end">
-                      <div className="bg-[#DCF8C6] rounded-2xl rounded-tr-sm px-3 py-2 max-w-[85%] shadow-sm">
-                        <p className="text-[#1A1A1A] text-xs font-medium mb-1">Chioma (Bride)</p>
-                        <p className="text-[#1A1A1A] text-xs leading-relaxed">
-                          Hi everyone! Please use this link to pay for your Aso-Ebi and select your size.
-                        </p>
-                        <div className="mt-2 bg-white rounded-xl p-2.5 border border-gray-200">
-                          <div className="flex items-center gap-2 mb-1">
-                            <div className="w-6 h-6 bg-brand-green rounded-lg flex items-center justify-center shrink-0">
-                              <span className="text-white text-[10px] font-bold">A</span>
-                            </div>
-                            <span className="text-[10px] font-bold text-brand-green">AsoLink</span>
-                          </div>
-                          <p className="text-[10px] font-semibold text-[#1A1A1A]">Chioma & Emeka Wedding</p>
-                          <p className="text-[10px] text-gray-500">₦15,000 per unit · 6 sizes available</p>
-                          <div className="mt-1.5 bg-brand-green text-white text-[10px] font-semibold text-center py-1.5 rounded-lg">
-                            Pay Now
-                          </div>
-                        </div>
-                        <p className="text-[10px] text-gray-500 text-right mt-1">10:32 AM</p>
-                      </div>
-                    </div>
-
-                    {/* Replies */}
-                    {[
-                      { name: "Adaeze", msg: "Just paid! Size L" },
-                      { name: "Funmi", msg: "Done! XL for me please" },
-                      { name: "Kemi", msg: "Paid! Size M, deliver to Ikeja" },
-                    ].map((r) => (
-                      <div key={r.name} className="flex justify-start">
-                        <div className="bg-white rounded-2xl rounded-tl-sm px-3 py-2 max-w-[80%] shadow-sm">
-                          <p className="text-[10px] font-semibold text-[#075E54]">{r.name}</p>
-                          <p className="text-xs text-[#1A1A1A]">{r.msg}</p>
-                          <div className="flex items-center gap-1 mt-0.5 justify-end">
-                            <CheckCircle size={10} className="text-[#075E54]" />
-                            <CheckCircle size={10} className="text-[#075E54]" />
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-
-                    {/* Notification */}
-                    <div className="flex justify-center">
-                      <div className="bg-[#FEF3C7] border border-amber-200 rounded-xl px-3 py-1.5 flex items-center gap-1.5">
-                        <Banknote size={12} className="text-amber-600 shrink-0" />
-                        <span className="text-[10px] text-amber-800 font-medium">8 of 20 paid — ₦120,000 collected</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Content */}
-          <div className="order-1 lg:order-2">
-            <div className="inline-flex items-center gap-2 bg-[#25D366]/10 text-[#128C7E] font-semibold text-sm px-4 py-2 rounded-full mb-6 border border-[#25D366]/20">
-              <WhatsAppIcon size={16} className="text-[#25D366]" />
-              Works where Nigerians already live
-            </div>
-            <h2 className="font-display text-3xl md:text-4xl font-bold text-text mb-5">
-              Your Guests Already Have WhatsApp.{" "}
-              <span className="text-[#25D366]">That&apos;s All They Need.</span>
-            </h2>
-            <p className="text-text-muted text-lg leading-relaxed mb-8">
-              No app to download. No account to create. Drop your AsoLink link in the group chat and watch payments roll in — from Lagos to London to the village.
-            </p>
-            <ul className="space-y-4">
-              {features.map(({ icon: Icon, text }) => (
-                <li key={text} className="flex items-start gap-3">
-                  <div className="w-8 h-8 bg-brand-green/10 rounded-xl flex items-center justify-center shrink-0 mt-0.5">
-                    <Icon size={16} className="text-brand-green" />
-                  </div>
-                  <span className="text-text-muted text-sm leading-relaxed">{text}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ── PRICING ───────────────────────────────────────────────
-function Pricing() {
-  const plans = [
-    {
-      name: "Free",
-      price: "₦0",
-      period: "forever",
-      desc: "Perfect for small weddings and first-timers",
-      highlight: false,
-      badge: null,
-      features: [
-        "1 active event at a time",
-        "Card, bank transfer & USSD",
-        "Real-time payment dashboard",
-        "WhatsApp order tracking",
-        "SMS receipt to guests",
-        "Manual payout (within 24h)",
-      ],
-      missing: ["Custom brand colours", "Unlimited events", "Instant payouts", "Export to Excel", "Priority support"],
-      cta: "Start for free",
-      ctaHref: "/signup",
-    },
-    {
-      name: "Premium",
-      price: "₦3,000",
-      period: "/month",
-      desc: "Everything you need for your perfect day",
-      highlight: true,
-      badge: "Most popular",
-      features: [
-        "Unlimited active events",
-        "All payment methods",
-        "Advanced dashboard & analytics",
-        "Custom brand colours for your page",
-        "Instant payouts (within 2 hours)",
-        "Export full guest list to Excel",
-        "Automated WhatsApp reminders",
-        "Priority support",
-      ],
-      missing: [],
-      cta: "Go Premium",
-      ctaHref: "/signup",
-    },
-    {
-      name: "Pro",
-      price: "₦8,000",
-      period: "/month",
-      desc: "For planners managing multiple events",
-      highlight: false,
-      badge: null,
-      features: [
-        "Everything in Premium",
-        "2% platform fee (lowest)",
-        "Dedicated account manager",
-        "White-label event pages",
-        "Bulk vendor partnerships",
-        "API access for integrations",
-      ],
-      missing: [],
-      cta: "Go Pro",
-      ctaHref: "/signup",
-    },
-  ];
-
-  return (
-    <section id="pricing" className="py-20 md:py-28 bg-surface">
-      <div className="max-w-6xl mx-auto px-4">
-        <div className="text-center mb-14">
-          <div className="text-sm font-bold text-brand-green uppercase tracking-widest mb-3">Pricing</div>
-          <h2 className="font-display text-3xl md:text-4xl lg:text-5xl font-bold text-text mb-4">
-            Simple, <span className="text-brand-green">Transparent</span> Pricing
-          </h2>
-          <p className="text-text-muted text-lg max-w-2xl mx-auto">
-            No hidden fees. No percentage cuts. Start free and upgrade when you need more.
-          </p>
-        </div>
-
-        <div className="grid md:grid-cols-3 gap-6 max-w-5xl mx-auto">
-          {plans.map((plan) => (
-            <div key={plan.name}
-              className={`relative rounded-2xl p-8 flex flex-col ${
-                plan.highlight
-                  ? "bg-brand-green text-white shadow-green scale-[1.03]"
-                  : "bg-white border border-border shadow-sm"
-              }`}>
-              {plan.badge && (
-                <span className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-brand-gold text-white text-xs font-bold px-3 py-1 rounded-full">
-                  {plan.badge}
-                </span>
-              )}
-
-              <div className="mb-6">
-                <div className={`text-sm font-medium mb-2 ${plan.highlight ? "text-white/70" : "text-text-muted"}`}>{plan.name}</div>
-                <div className="flex items-end gap-1 mb-2">
-                  <span className="font-display text-4xl font-bold">{plan.price}</span>
-                  <span className={`text-sm mb-1.5 ${plan.highlight ? "text-white/70" : "text-text-muted"}`}>{plan.period}</span>
-                </div>
-                <p className={`text-sm ${plan.highlight ? "text-white/75" : "text-text-muted"}`}>{plan.desc}</p>
-              </div>
-
-              <ul className="space-y-3 flex-1 mb-7">
-                {plan.features.map((f) => (
-                  <li key={f} className="flex items-start gap-2">
-                    <Check size={16} className={`mt-0.5 shrink-0 ${plan.highlight ? "text-white/90" : "text-brand-green"}`} />
-                    <span className={`text-sm ${plan.highlight ? "text-white/90" : "text-text-muted"}`}>{f}</span>
-                  </li>
-                ))}
-                {plan.missing.map((f) => (
-                  <li key={f} className="flex items-start gap-2 opacity-40">
-                    <X size={16} className="mt-0.5 shrink-0 text-current" />
-                    <span className="text-sm line-through">{f}</span>
-                  </li>
-                ))}
-              </ul>
-
-              <Link href={plan.ctaHref}
-                className={`text-center font-semibold py-3.5 px-6 rounded-xl transition-all active:scale-95 flex items-center justify-center gap-2 ${
-                  plan.highlight
-                    ? "bg-white text-brand-green hover:bg-white/95"
-                    : "bg-brand-green text-white hover:bg-brand-green-light"
-                }`}>
-                <ArrowRight size={16} /> {plan.cta}
+              <Link href="#how-it-works" className="btn-secondary text-base inline-flex items-center justify-center gap-2">
+                See how it works <ChevronDown size={18} />
               </Link>
             </div>
-          ))}
-        </div>
+          </div>
 
-        <p className="text-center text-text-muted mt-8 text-sm flex items-center justify-center gap-2">
-          <MessageCircle size={16} className="text-[#25D366]" />
-          Questions? Chat with us on{" "}
-          <a href="https://wa.me/2349000000000" className="text-[#25D366] hover:underline font-semibold">WhatsApp</a>
-        </p>
-      </div>
-    </section>
-  );
-}
-
-// ── TESTIMONIALS ──────────────────────────────────────────
-function Testimonials() {
-  const reviews = [
-    {
-      name: "Chidinma Okonkwo",
-      role: "Bride, Lagos 2024",
-      quote: "I collected over ₦1.5 million in just 3 days! No more chasing people or checking my account every hour. AsoLink saved my sanity before my wedding.",
-      rating: 5,
-    },
-    {
-      name: "Amaka Eze",
-      role: "Wedding Planner, Abuja",
-      quote: "I recommend AsoLink to all my brides now. It is professional, easy, and the tracking feature means I can help manage the Aso-Ebi list efficiently across multiple events.",
-      rating: 5,
-    },
-    {
-      name: "Folake Adeyemi",
-      role: "Bride, Port Harcourt 2024",
-      quote: "My aunties in the village were able to pay without any wahala. The USSD option was a lifesaver. Everyone said it was the smoothest Aso-Ebi collection they had ever seen.",
-      rating: 5,
-    },
-  ];
-
-  return (
-    <section id="testimonials" className="py-20 md:py-28 bg-surface-2">
-      <div className="max-w-6xl mx-auto px-4">
-        <div className="text-center mb-14">
-          <div className="text-sm font-bold text-brand-green uppercase tracking-widest mb-3">Testimonials</div>
-          <h2 className="font-display text-3xl md:text-4xl lg:text-5xl font-bold text-text mb-4">
-            Loved by <span className="text-brand-green">Nigerian Brides</span>
-          </h2>
-          <p className="text-text-muted text-lg max-w-2xl mx-auto">
-            Join thousands of brides who have made their Aso-Ebi collection completely stress-free
-          </p>
-        </div>
-
-        <div className="grid md:grid-cols-3 gap-6">
-          {reviews.map((r) => (
-            <div key={r.name} className="bg-white rounded-2xl p-8 border border-border hover:shadow-card-hover transition-all flex flex-col">
-              <Quote size={36} className="text-brand-gold/40 mb-4 shrink-0" />
-
-              <div className="flex items-center gap-1 mb-4">
-                {[...Array(r.rating)].map((_, i) => (
-                  <Star key={i} size={16} className="fill-brand-gold text-brand-gold" />
-                ))}
-              </div>
-
-              <p className="text-text leading-relaxed flex-1 mb-6 italic">
-                &ldquo;{r.quote}&rdquo;
-              </p>
-
-              <div className="flex items-center gap-3 pt-5 border-t border-border">
-                <div className="w-12 h-12 bg-brand-green/10 rounded-full flex items-center justify-center shrink-0">
-                  <Users size={20} className="text-brand-green" />
-                </div>
+          {/* Live preview card */}
+          <div className="absolute right-4 bottom-0 hidden lg:block w-80 translate-y-12">
+            <div className="card p-5 shadow-card-hover">
+              <div className="flex items-center justify-between mb-4">
                 <div>
-                  <p className="font-semibold text-text">{r.name}</p>
-                  <p className="text-sm text-text-muted">{r.role}</p>
+                  <div className="font-semibold text-sm text-text">Amaka & Tunde Wedding</div>
+                  <div className="text-xs text-text-muted mt-0.5">16 Dec 2025 · Lagos</div>
                 </div>
+                <div className="w-12 h-12 bg-brand-green/10 rounded-xl flex items-center justify-center text-xl">👗</div>
               </div>
+              <div className="bg-surface-2 rounded-xl p-4 mb-4">
+                <div className="text-xs text-text-muted mb-1">Price per unit</div>
+                <div className="font-display text-2xl font-bold text-text">₦15,000</div>
+              </div>
+              <div className="flex gap-2 mb-4">
+                {["S", "M", "L", "XL"].map((s) => (
+                  <button key={s} className={`flex-1 py-2 rounded-lg text-xs font-medium border transition-all ${s === "M" ? "bg-brand-green text-white border-brand-green" : "border-border text-text-muted"}`}>{s}</button>
+                ))}
+              </div>
+              <div className="flex items-center gap-2 p-3 bg-amber-50 rounded-xl mb-4">
+                <span className="text-amber-500 text-sm">⏰</span>
+                <span className="text-xs text-amber-700 font-medium">
+                  {countdown.hours.toString().padStart(2, "0")}:
+                  {countdown.minutes.toString().padStart(2, "0")}:
+                  {countdown.seconds.toString().padStart(2, "0")} left
+                </span>
+              </div>
+              <button className="w-full btn-primary text-sm py-2.5">Pay with Paystack →</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── Stats ──────────────────────────────────────── */}
+      <section className="bg-white border-y border-border">
+        <div className="max-w-6xl mx-auto px-4 py-12 grid grid-cols-2 md:grid-cols-4 gap-8">
+          <AnimatedStat value="₦840M+" label="Payments processed" />
+          <AnimatedStat value="12,000+" label="Orders fulfilled" />
+          <AnimatedStat value="2,000+" label="Events hosted" />
+          <AnimatedStat value="99.8%" label="Uptime" />
+        </div>
+      </section>
+
+      {/* ── How it works ───────────────────────────────── */}
+      <section id="how-it-works" className="py-24 max-w-6xl mx-auto px-4">
+        <div className="text-center mb-16">
+          <div className="text-sm font-medium text-brand-green mb-3">SIMPLE PROCESS</div>
+          <h2 className="font-display text-3xl md:text-4xl font-bold text-text">
+            From chaos to clarity in 4 steps
+          </h2>
+        </div>
+
+        <div className="grid md:grid-cols-4 gap-6">
+          {[
+            { icon: Link2, step: "01", title: "Create your event", desc: "Add fabric photo, price, sizes, and deadline. Takes 3 minutes." },
+            { icon: Smartphone, step: "02", title: "Share your link", desc: "Drop the link in WhatsApp, Instagram, or wherever your guests are." },
+            { icon: CreditCard, step: "03", title: "Collect payments", desc: "Guests pay securely via card, bank transfer, or USSD." },
+            { icon: Truck, step: "04", title: "Deliver & get paid", desc: "We release funds to your account after delivery confirmation." },
+          ].map(({ icon: Icon, step, title, desc }) => (
+            <div key={step} className="relative">
+              <div className="card p-6 h-full">
+                <div className="text-xs font-bold text-brand-gold mb-4">{step}</div>
+                <div className="w-12 h-12 bg-brand-green/10 rounded-2xl flex items-center justify-center mb-4">
+                  <Icon size={22} className="text-brand-green" />
+                </div>
+                <h3 className="font-semibold text-text mb-2">{title}</h3>
+                <p className="text-sm text-text-muted leading-relaxed">{desc}</p>
+              </div>
+              {step !== "04" && (
+                <div className="hidden md:block absolute top-1/2 -right-3 -translate-y-1/2 z-10">
+                  <ArrowRight size={20} className="text-brand-gold" />
+                </div>
+              )}
             </div>
           ))}
         </div>
-      </div>
-    </section>
-  );
-}
+      </section>
 
-// ── CTA ───────────────────────────────────────────────────
-function CTA() {
-  return (
-    <section className="py-20 md:py-28">
-      <div className="max-w-6xl mx-auto px-4">
-        <div className="bg-brand-green rounded-3xl p-12 md:p-16 adire-pattern text-center relative overflow-hidden">
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_rgba(0,0,0,0)_0%,_rgba(0,0,0,0.15)_100%)]" />
-          <div className="relative">
-            <h2 className="font-display text-3xl md:text-5xl font-bold text-white mb-5">
-              Ready to Collect Your Aso-Ebi Without the Stress?
-            </h2>
-            <p className="text-white/80 text-lg mb-10 max-w-xl mx-auto">
-              Join 5,000+ Nigerian brides who have already made their wedding planning easier. Your guests are already on WhatsApp — your link is one tap away.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Link href="/signup"
-                className="inline-flex items-center justify-center gap-2 bg-white text-brand-green font-bold py-4 px-8 rounded-xl hover:bg-white/95 transition-all active:scale-95 text-base">
-                <ArrowRight size={20} /> Create your free link
-              </Link>
-              <a href="https://wa.me/2349000000000"
-                className="inline-flex items-center justify-center gap-2 border-2 border-white text-white font-bold py-4 px-8 rounded-xl hover:bg-white/10 transition-all text-base">
-                <WhatsAppIcon size={20} /> Chat on WhatsApp
-              </a>
-            </div>
-            <p className="text-white/55 text-xs mt-5">Free forever for basic use. No credit card required.</p>
+      {/* ── Features ───────────────────────────────────── */}
+      <section className="bg-surface-2 py-24">
+        <div className="max-w-6xl mx-auto px-4">
+          <div className="grid md:grid-cols-3 gap-8">
+            {[
+              { icon: Shield, title: "Secure Escrow", desc: "Funds are held safely until your guests receive their fabric. No more dispute drama.", color: "text-blue-500 bg-blue-50" },
+              { icon: Zap, title: "Instant Notifications", desc: "Guests get SMS receipts the moment payment clears. You get an alert too.", color: "text-amber-500 bg-amber-50" },
+              { icon: ShoppingBag, title: "Order Dashboard", desc: "See every order, payment status, size breakdown, and delivery request in one place.", color: "text-green-600 bg-green-50" },
+            ].map(({ icon: Icon, title, desc, color }) => (
+              <div key={title} className="card p-6">
+                <div className={`w-10 h-10 rounded-xl ${color} flex items-center justify-center mb-4`}>
+                  <Icon size={20} />
+                </div>
+                <h3 className="font-semibold text-text mb-2">{title}</h3>
+                <p className="text-sm text-text-muted leading-relaxed">{desc}</p>
+              </div>
+            ))}
           </div>
         </div>
-      </div>
-    </section>
-  );
-}
+      </section>
 
-// ── FOOTER ────────────────────────────────────────────────
-function Footer() {
-  const year = new Date().getFullYear();
-  return (
-    <footer className="bg-[#0F1A14] text-white">
-      <div className="max-w-6xl mx-auto px-4 py-14">
-        <div className="grid md:grid-cols-4 gap-10 mb-12">
-          {/* Brand col */}
-          <div className="md:col-span-2">
-            <Logo href="/" size="md" invert className="mb-4" />
-            <p className="text-white/60 max-w-sm mb-5 text-sm leading-relaxed">
-              The easiest way for Nigerian brides and event hosts to collect Aso-Ebi payments via WhatsApp. No stress, no chasing, no spreadsheets.
-            </p>
-            <p className="text-white/40 text-sm flex items-center gap-2">
-              <Heart size={14} className="text-brand-green fill-brand-green" />
-              Made in Lagos, Nigeria
-            </p>
-          </div>
-
-          {/* Product */}
-          <div>
-            <h4 className="font-semibold text-white text-sm mb-5">Product</h4>
-            <ul className="space-y-3 text-sm">
-              {[
-                { href: "#how-it-works", label: "How it Works" },
-                { href: "#pricing", label: "Pricing" },
-                { href: "#testimonials", label: "Testimonials" },
-                { href: "/find-order", label: "Find My Order" },
-                { href: "/signup", label: "Get Started Free" },
-              ].map(({ href, label }) => (
-                <li key={href}>
-                  <Link href={href} className="text-white/60 hover:text-white transition-colors">{label}</Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* Legal & Contact */}
-          <div>
-            <h4 className="font-semibold text-white text-sm mb-5">Company</h4>
-            <ul className="space-y-3 text-sm">
-              {[
-                { href: "/privacy", label: "Privacy Policy" },
-                { href: "/terms", label: "Terms of Service" },
-                { href: "mailto:hello@asolink.ng", label: "hello@asolink.ng" },
-              ].map(({ href, label }) => (
-                <li key={href}>
-                  <a href={href} className="text-white/60 hover:text-white transition-colors">{label}</a>
-                </li>
-              ))}
-            </ul>
-
-            {/* Social icons */}
-            <div className="flex items-center gap-4 mt-6">
-              <a href="#" aria-label="Instagram" className="text-white/50 hover:text-white transition-colors">
-                <Instagram size={20} />
-              </a>
-              <a href="#" aria-label="Twitter / X" className="text-white/50 hover:text-white transition-colors">
-                <Twitter size={20} />
-              </a>
-              <a href="https://wa.me/2349000000000" aria-label="WhatsApp" className="text-white/50 hover:text-[#25D366] transition-colors">
-                <WhatsAppIcon size={20} />
-              </a>
-              <a href="mailto:hello@asolink.ng" aria-label="Email" className="text-white/50 hover:text-white transition-colors">
-                <Mail size={20} />
-              </a>
-            </div>
-          </div>
+      {/* ── Pricing ────────────────────────────────────── */}
+      <section id="pricing" className="py-24 max-w-6xl mx-auto px-4">
+        <div className="text-center mb-16">
+          <div className="text-sm font-medium text-brand-green mb-3">PRICING</div>
+          <h2 className="font-display text-3xl md:text-4xl font-bold text-text">Simple, transparent pricing</h2>
+          <p className="text-text-muted mt-3">No hidden fees. No surprises.</p>
         </div>
 
-        <div className="border-t border-white/10 pt-8 flex flex-col md:flex-row justify-between items-center gap-4">
-          <p className="text-white/40 text-sm">{year} AsoLink. All rights reserved.</p>
-          <p className="text-white/30 text-xs flex items-center gap-2">
-            <ShieldCheck size={14} className="text-brand-green" />
-            Secured by Paystack
+        <div className="grid md:grid-cols-3 gap-6 max-w-4xl mx-auto">
+          <PricingCard
+            name="Free"
+            price="₦0"
+            period="/month"
+            features={[
+              "1 active event at a time",
+              "3% platform fee",
+              "Card, transfer & USSD payments",
+              "SMS notifications",
+              "Manual payout (24h)",
+            ]}
+            cta="Start for free"
+          />
+          <PricingCard
+            name="Premium"
+            price="₦3,000"
+            period="/month"
+            badge="Most popular"
+            features={[
+              "Unlimited active events",
+              "2.5% platform fee",
+              "Instant payouts (2 hours)",
+              "WhatsApp reminders to guests",
+              "Priority support",
+            ]}
+            cta="Go Premium"
+            highlight
+          />
+          <PricingCard
+            name="Pro"
+            price="₦8,000"
+            period="/month"
+            features={[
+              "Everything in Premium",
+              "2% platform fee",
+              "Dedicated account manager",
+              "White-label option",
+              "Vendor partnerships",
+            ]}
+            cta="Go Pro"
+          />
+        </div>
+      </section>
+
+      {/* ── Testimonials ───────────────────────────────── */}
+      <section className="bg-surface-2 py-24">
+        <div className="max-w-6xl mx-auto px-4">
+          <div className="text-center mb-12">
+            <h2 className="font-display text-3xl font-bold text-text">What hosts are saying</h2>
+          </div>
+          <div className="grid md:grid-cols-3 gap-6">
+            <Testimonial
+              emoji="💃"
+              name="Chioma Okafor"
+              role="Bride, Lagos"
+              text="I used to spend hours following up people on WhatsApp. With AsoLink, everyone paid within 2 days and I had a clear count. Life-changing!"
+            />
+            <Testimonial
+              emoji="🎊"
+              name="Adaeze Nwosu"
+              role="Event Planner, Abuja"
+              text="Managing 8 events per month used to be madness. AsoLink makes it feel like running 1. My clients are so impressed."
+            />
+            <Testimonial
+              emoji="👑"
+              name="Folake Williams"
+              role="Mother of the Bride, Port Harcourt"
+              text="Simple, fast and the customer service is excellent. The payout was in my account the same day. Will use AsoLink for every event from now."
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* ── CTA ────────────────────────────────────────── */}
+      <section className="py-24 max-w-6xl mx-auto px-4 text-center">
+        <div className="bg-brand-green rounded-3xl p-12 md:p-16 adire-pattern">
+          <h2 className="font-display text-3xl md:text-4xl font-bold text-white mb-4">
+            Ready to simplify your Aso-Ebi?
+          </h2>
+          <p className="text-white/80 text-lg mb-8">
+            Join 2,000+ hosts who&apos;ve stopped chasing Aso-Ebi money.
           </p>
+          <Link href="/signup" className="inline-flex items-center gap-2 bg-white text-brand-green font-bold py-4 px-8 rounded-xl hover:bg-white/95 transition-all active:scale-95 text-lg">
+            Create your first event <ArrowRight size={20} />
+          </Link>
+          <p className="text-white/60 text-sm mt-4">Free forever. No credit card required.</p>
         </div>
-      </div>
-    </footer>
-  );
-}
+      </section>
 
-// ── PAGE ASSEMBLY ─────────────────────────────────────────
-// Bell icon used in WhatsApp section features
-import { Bell } from "lucide-react";
-
-export default function LandingPage() {
-  return (
-    <div className="min-h-screen bg-surface">
-      <Navbar />
-      <Hero />
-      <Stats />
-      <HowItWorks />
-      <WhatsAppSection />
-      <Pricing />
-      <Testimonials />
-      <CTA />
-      <Footer />
+      {/* ── Footer ─────────────────────────────────────── */}
+      <footer className="border-t border-border bg-white">
+        <div className="max-w-6xl mx-auto px-4 py-12">
+          <div className="grid md:grid-cols-4 gap-8 mb-8">
+            <div>
+              <Link href="/" className="font-display text-xl font-bold text-brand-green mb-3 block">
+                Aso<span className="text-brand-gold">Link</span>
+              </Link>
+              <p className="text-sm text-text-muted leading-relaxed">
+                Making Aso-Ebi coordination effortless for Nigerians everywhere.
+              </p>
+            </div>
+            <div>
+              <div className="font-semibold text-text text-sm mb-3">Product</div>
+              <ul className="space-y-2 text-sm text-text-muted">
+                <li><Link href="#how-it-works" className="hover:text-text">How it works</Link></li>
+                <li><Link href="#pricing" className="hover:text-text">Pricing</Link></li>
+                <li><Link href="/signup" className="hover:text-text">Sign up</Link></li>
+                <li><Link href="/find-order" className="hover:text-text">Find my order</Link></li>
+              </ul>
+            </div>
+            <div>
+              <div className="font-semibold text-text text-sm mb-3">Legal</div>
+              <ul className="space-y-2 text-sm text-text-muted">
+                <li><Link href="/privacy" className="hover:text-text">Privacy Policy</Link></li>
+                <li><Link href="/terms" className="hover:text-text">Terms of Service</Link></li>
+              </ul>
+            </div>
+            <div>
+              <div className="font-semibold text-text text-sm mb-3">Support</div>
+              <ul className="space-y-2 text-sm text-text-muted">
+                <li><a href="mailto:hello@asolink.ng" className="hover:text-text">hello@asolink.ng</a></li>
+                <li><a href="https://wa.me/2349000000000" className="hover:text-text">WhatsApp Support</a></li>
+              </ul>
+            </div>
+          </div>
+          <div className="border-t border-border pt-6 flex flex-col md:flex-row justify-between items-center gap-3">
+            <p className="text-sm text-text-muted">© 2025 AsoLink. All rights reserved.</p>
+            <p className="text-xs text-text-muted">Powered by Paystack · Secured by Supabase</p>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
