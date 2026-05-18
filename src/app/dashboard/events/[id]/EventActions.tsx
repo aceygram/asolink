@@ -5,9 +5,9 @@ import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { Download, X } from "lucide-react";
 
-interface Props { eventId: string; eventStatus: string; }
+interface Props { eventId: string; eventStatus: string; showExport?: boolean; }
 
-export default function EventActions({ eventId, eventStatus }: Props) {
+export default function EventActions({ eventId, eventStatus, showExport = true }: Props) {
   const [exporting, setExporting] = useState(false);
   const [closing, setClosing] = useState(false);
   const router = useRouter();
@@ -52,13 +52,13 @@ export default function EventActions({ eventId, eventStatus }: Props) {
 
   return (
     <div className="flex items-center gap-2">
-      <button onClick={handleExport} disabled={exporting}
+      {showExport && <button onClick={handleExport} disabled={exporting}
         className="flex items-center gap-1.5 text-xs border border-border px-3 py-1.5 rounded-xl hover:bg-surface-2 text-text-muted hover:text-text transition-all disabled:opacity-50">
         {exporting
           ? <span className="w-3 h-3 border border-current/30 border-t-current rounded-full animate-spin" />
           : <Download size={13} />}
         Export CSV
-      </button>
+      </button>}
       {eventStatus === "active" && (
         <button onClick={handleClose} disabled={closing}
           className="flex items-center gap-1.5 text-xs border border-red-200 px-3 py-1.5 rounded-xl text-red-600 hover:bg-red-50 transition-all disabled:opacity-50">

@@ -22,7 +22,7 @@ async function getEvent(slug: string) {
   const admin = createAdminClient();
   const { data: event, error } = await admin
     .from("events")
-    .select("id, title, slug, description, fabric_image_url, price_per_unit, delivery_fee, deadline, pickup_address, size_options, status, total_slots, host_id")
+    .select("id, title, slug, description, tagline, fabric_image_url, price_per_unit, delivery_fee, deadline, pickup_address, size_options, status, total_slots, host_id, accent_color")
     .eq("slug", slug)
     .eq("status", "active")
     .single();
@@ -81,6 +81,11 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
             </div>
             <h1 className="font-display text-2xl md:text-3xl font-bold text-text leading-tight">{event.title}</h1>
             {event.description && <p className="text-text-muted mt-2 text-sm leading-relaxed">{event.description}</p>}
+            {(event as { tagline?: string }).tagline && (
+              <p className="mt-2 text-sm font-medium italic" style={{ color: (event as { accent_color?: string }).accent_color ?? "#0D6E4B" }}>
+                &ldquo;{(event as { tagline?: string }).tagline}&rdquo;
+              </p>
+            )}
           </div>
 
           {/* Price */}
@@ -145,6 +150,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
             deliveryEnabled={event.delivery_fee !== null}
             priceKobo={event.price_per_unit}
             deliveryFeeKobo={event.delivery_fee ?? 0}
+            accentColor={(event as { accent_color?: string }).accent_color ?? "#0D6E4B"}
           />
         )}
 
@@ -154,6 +160,11 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           <span>💳 Card, Transfer, USSD</span>
           <span>·</span>
           <span>📱 SMS receipt</span>
+        </div>
+        <div className="text-center pb-4">
+          <Link href="/find-order" className="text-xs text-text-muted hover:text-brand-green transition-colors">
+            Already paid? Lost your order link? →
+          </Link>
         </div>
       </div>
     </div>

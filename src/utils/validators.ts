@@ -77,6 +77,8 @@ export const createEventSchema = z.object({
   size_options: z
     .array(z.string())
     .min(1, "Select at least one size option"),
+  accent_color: z.string().regex(/^#[0-9A-Fa-f]{6}$/, "Invalid colour").optional(),
+  tagline: z.string().trim().max(120, "Tagline too long").optional(),
   delivery_enabled: z.boolean(),
   delivery_fee_naira: z
     .number()

@@ -87,6 +87,8 @@ export async function POST(request: NextRequest) {
         deadline: new Date(data.deadline).toISOString(),
         pickup_address: data.pickup_address,
         size_options: data.size_options,
+        accent_color: data.accent_color ?? '#0D6E4B',
+        tagline: data.tagline ?? null,
         total_slots: data.total_slots ?? null,
         status: "active",
       })

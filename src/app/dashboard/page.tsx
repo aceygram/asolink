@@ -9,6 +9,7 @@ import {
 import type { Metadata } from "next";
 import PayoutButton from "./PayoutButton";
 import DashboardLayout from "@/components/DashboardLayout";
+import OnboardingChecklist from "@/components/OnboardingChecklist";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -128,6 +129,13 @@ export default async function DashboardPage() {
             </div>
           </div>
         )}
+
+        {/* Onboarding checklist — hides when complete */}
+        <OnboardingChecklist
+          verificationStatus={host.verification_status}
+          hasEvents={events.length > 0}
+          hasOrders={paidOrders.length > 0}
+        />
 
         {/* Header */}
         <div className="flex items-center justify-between mb-6">

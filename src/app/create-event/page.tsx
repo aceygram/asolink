@@ -11,6 +11,7 @@ import {
   Info, ArrowRight, Calendar, MapPin, Tag,
 } from "lucide-react";
 import { createEventSchema, type CreateEventFormData } from "@/utils/validators";
+import ColourPicker from "@/components/ColourPicker";
 import { formatNaira, nairaToKobo } from "@/utils/formatters";
 import { createClient } from "@/lib/supabase";
 
@@ -288,6 +289,30 @@ export default function CreateEventPage() {
                 className="input-base resize-none"
               />
               {errors.description && <p className="text-red-500 text-xs mt-1">{errors.description.message}</p>}
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-text mb-1.5">Tagline <span className="text-text-muted font-normal">(optional — shown on event page)</span></label>
+              <input
+                {...register("tagline")}
+                type="text"
+                maxLength={120}
+                placeholder="e.g. Owambe vibes only! 🎉"
+                className="input-base"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-text mb-1.5">Brand colour</label>
+              <p className="text-xs text-text-muted mb-2">Used for buttons on your event page</p>
+              <Controller
+                name="accent_color"
+                control={control}
+                defaultValue="#0D6E4B"
+                render={({ field }) => (
+                  <ColourPicker value={field.value ?? "#0D6E4B"} onChange={field.onChange} />
+                )}
+              />
             </div>
 
             <div className="grid grid-cols-2 gap-4">

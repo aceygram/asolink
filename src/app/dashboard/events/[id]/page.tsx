@@ -1,10 +1,11 @@
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import { createServerComponentClient, createAdminClient } from "@/lib/supabase-server";
-import { formatNaira, formatDate, formatOrderStatus } from "@/utils/formatters";
+import { formatNaira, formatDate } from "@/utils/formatters";
 import { ArrowLeft, ExternalLink, Users, Package, TrendingUp, Truck, Pencil } from "lucide-react";
 import type { Metadata } from "next";
 import CopyLinkButton from "./CopyLinkButton";
+import OrderFilters from "./OrderFilters";
 import EventActions from "./EventActions";
 
 export const metadata: Metadata = { title: "Event Details" };
@@ -193,61 +194,16 @@ export default async function EventDetailPage({
           </div>
         </div>
 
-        {/* Orders tabs — paid + unpaid + export */}
-        <div className="card overflow-hidden">
-          <div className="px-5 py-3 border-b border-border flex items-center justify-between gap-3 flex-wrap">
-            <div className="flex items-center gap-3">
-              <h2 className="font-semibold text-text text-sm">
-                Paid Orders
-                <span className="ml-2 bg-green-50 text-green-700 text-xs px-2 py-0.5 rounded-full font-bold">
-                  {paidOrders.length}
-                </span>
-              </h2>
-            </div>
-            <EventActions eventId={id} eventStatus={event.status} />
+        {/* Orders — filterable table with bulk actions */}
+        <div className="card p-5">
+          <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
+            <h2 className="font-semibold text-text text-sm">
+              Orders
+              <span className="ml-2 bg-surface-2 text-text-muted text-xs px-2 py-0.5 rounded-full">{orders.length}</span>
+            </h2>
+            <EventActions eventId={id} eventStatus={event.status} showExport={false} />
           </div>
-
-          {paidOrders.length === 0 ? (
-            <div className="py-10 text-center">
-              <p className="text-text-muted text-sm">No paid orders yet. Share your link!</p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm min-w-[500px]">
-                <thead className="bg-surface-2">
-                  <tr>
-                    {["Guest", "Size", "Type", "Amount", "Status", "Date"].map((h) => (
-                      <th key={h} className="text-left px-4 py-2.5 text-xs font-medium text-text-muted">{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {paidOrders.map((order) => {
-                    const { label, color } = formatOrderStatus(order.status);
-                    return (
-                      <tr key={order.id} className="hover:bg-surface-2/50 cursor-pointer" onClick={() => window.location.href=`/dashboard/orders/${order.id}`}>
-                        <td className="px-4 py-3">
-                          <div className="font-medium text-text">{order.guest_name}</div>
-                          <div className="text-xs text-text-muted">{order.guest_phone}</div>
-                        </td>
-                        <td className="px-4 py-3 text-text-muted">{order.size}</td>
-                        <td className="px-4 py-3">
-                          <span className={`text-xs px-2 py-0.5 rounded-full ${
-                            order.delivery_type === "delivery" ? "bg-blue-50 text-blue-700" : "bg-gray-100 text-gray-600"
-                          }`}>{order.delivery_type}</span>
-                        </td>
-                        <td className="px-4 py-3 font-medium text-text">{formatNaira(order.amount_paid)}</td>
-                        <td className="px-4 py-3">
-                          <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${color}`}>{label}</span>
-                        </td>
-                        <td className="px-4 py-3 text-text-muted whitespace-nowrap">{formatDate(order.created_at)}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
+          <OrderFilters orders={typedOrders} eventId={id} />
         </div>
 
         {/* Unpaid / pending orders */}

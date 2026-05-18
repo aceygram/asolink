@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LayoutDashboard, Plus, User, LogOut } from "lucide-react";
+import { LayoutDashboard, Plus, User, LogOut, BarChart2 } from "lucide-react";
 import { createClient } from "@/lib/supabase";
 import toast from "react-hot-toast";
 
@@ -17,6 +17,7 @@ interface Props {
 const NAV_ITEMS = [
   { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard", exact: true },
   { href: "/create-event", icon: Plus, label: "New Event", exact: true },
+  { href: "/dashboard/analytics", icon: BarChart2, label: "Analytics", exact: false },
   { href: "/dashboard/profile", icon: User, label: "Profile", exact: false },
 ];
 

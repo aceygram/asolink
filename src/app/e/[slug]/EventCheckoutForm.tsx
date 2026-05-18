@@ -14,6 +14,7 @@ interface Props {
   deliveryEnabled: boolean;
   priceKobo: number;
   deliveryFeeKobo: number;
+  accentColor?: string;
 }
 
 export default function EventCheckoutForm({
@@ -22,6 +23,7 @@ export default function EventCheckoutForm({
   deliveryEnabled,
   priceKobo,
   deliveryFeeKobo,
+  accentColor = "#0D6E4B",
 }: Props) {
   const [isLoading, setIsLoading] = useState(false);
 
@@ -239,7 +241,8 @@ export default function EventCheckoutForm({
         <button
           type="submit"
           disabled={isLoading}
-          className="btn-primary w-full flex items-center justify-center gap-2 text-base py-4"
+          className="w-full flex items-center justify-center gap-2 text-base py-4 rounded-xl text-white font-semibold hover:opacity-90 active:scale-95 transition-all disabled:opacity-50"
+          style={{ backgroundColor: accentColor }}
         >
           {isLoading ? (
             <>

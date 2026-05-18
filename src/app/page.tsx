@@ -389,6 +389,7 @@ export default function LandingPage() {
                 <li><Link href="#how-it-works" className="hover:text-text">How it works</Link></li>
                 <li><Link href="#pricing" className="hover:text-text">Pricing</Link></li>
                 <li><Link href="/signup" className="hover:text-text">Sign up</Link></li>
+                <li><Link href="/find-order" className="hover:text-text">Find my order</Link></li>
               </ul>
             </div>
             <div>
