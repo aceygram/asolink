@@ -123,7 +123,7 @@ export default function LandingPage() {
       {/* ── Nav ────────────────────────────────────────── */}
       <nav className="sticky top-0 z-50 bg-white/80 backdrop-blur-md border-b border-border">
         <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
-          <Logo href="/" size="md" />
+          <Logo href="/" size="lg" />
           <div className="hidden md:flex items-center gap-6">
             <Link href="#how-it-works" className="text-sm text-text-muted hover:text-text transition-colors">How it works</Link>
             <Link href="#pricing" className="text-sm text-text-muted hover:text-text transition-colors">Pricing</Link>
