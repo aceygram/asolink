@@ -19,7 +19,7 @@ const SIZES = {
   icon: { w: 32,  h: 32,  src: "/logo-icon.svg" },
   sm:   { w: 100, h: 25,  src: "/logo.svg"       },
   md:   { w: 120, h: 30,  src: "/logo.svg"       },
-  lg:   { w: 160, h: 40,  src: "/logo.svg"       },
+  lg:   { w: 150, h: 40,  src: "/logo.svg"       },
 };
 
 export default function Logo({ href = "/", size = "md", className = "", invert = false }: Props) {
