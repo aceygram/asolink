@@ -14,6 +14,7 @@ import {
   type KYCFormData,
 } from "@/utils/validators";
 import Link from "next/link";
+import Logo from "@/components/Logo";
 
 type Bank = { name: string; code: string };
 
@@ -324,9 +325,7 @@ export default function OnboardingPage() {
   return (
     <div className="min-h-screen bg-surface flex flex-col">
       <div className="p-6">
-        <Link href="/" className="font-display text-xl font-bold text-brand-green">
-          Aso<span className="text-brand-gold">Link</span>
-        </Link>
+        <Logo href="/" size="md" />
       </div>
 
       <div className="flex-1 flex items-center justify-center px-4 py-8">

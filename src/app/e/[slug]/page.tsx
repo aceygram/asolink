@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import Logo from "@/components/Logo";
 import { createAdminClient } from "@/lib/supabase-server";
 import { formatNaira, formatDeadlineCountdown, formatDate } from "@/utils/formatters";
 import type { Metadata } from "next";
@@ -57,9 +58,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
       {/* Header */}
       <div className="bg-white border-b border-border">
         <div className="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between">
-          <Link href="/" className="font-display text-lg font-bold text-brand-green">
-            Aso<span className="text-brand-gold">Link</span>
-          </Link>
+          <Logo href="/" size="sm" />
           <span className="text-xs text-text-muted">Secured by Paystack</span>
         </div>
       </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Logo from "@/components/Logo";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -48,9 +48,7 @@ export default function FindOrderPage() {
       {/* Header */}
       <div className="bg-white border-b border-border">
         <div className="max-w-lg mx-auto px-4 h-14 flex items-center justify-between">
-          <Link href="/" className="font-display text-xl font-bold text-brand-green">
-            Aso<span className="text-brand-gold">Link</span>
-          </Link>
+          <Logo href="/" size="sm" />
         </div>
       </div>
 

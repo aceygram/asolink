@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Logo from "@/components/Logo";
 import { usePathname, useRouter } from "next/navigation";
 import { LayoutDashboard, Plus, User, LogOut, BarChart2 } from "lucide-react";
 import { createClient } from "@/lib/supabase";
@@ -44,9 +45,7 @@ export default function DashboardLayout({
       <header className="sticky top-0 z-40 bg-white border-b border-border">
         <div className="max-w-6xl mx-auto px-4 h-14 flex items-center gap-3">
           {/* Logo */}
-          <Link href="/dashboard" className="font-display text-xl font-bold text-brand-green shrink-0">
-            Aso<span className="text-brand-gold">Link</span>
-          </Link>
+          <Logo href="/dashboard" size="md" />
 
           {/* Desktop nav links */}
           <nav className="hidden md:flex items-center gap-1 ml-4 flex-1">

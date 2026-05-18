@@ -2,6 +2,7 @@
 
 import { useState, useRef } from "react";
 import Link from "next/link";
+import Logo from "@/components/Logo";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -82,9 +83,7 @@ export default function SignupPage() {
   return (
     <div className="min-h-screen bg-surface flex flex-col">
       <div className="p-6">
-        <Link href="/" className="font-display text-xl font-bold text-brand-green">
-          Aso<span className="text-brand-gold">Link</span>
-        </Link>
+        <Logo href="/" size="md" />
       </div>
 
       <div className="flex-1 flex items-center justify-center px-4 py-8">

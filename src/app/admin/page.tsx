@@ -6,6 +6,7 @@ import AdminKYCQueue from "./AdminKYCQueue";
 import AdminDisputeTable from "./AdminDisputeTable";
 import { Users, TrendingUp, Package, AlertCircle } from "lucide-react";
 import AdminLogout from "./AdminLogout";
+import Logo from "@/components/Logo";
 import Link from "next/link";
 
 export const metadata: Metadata = { title: "Admin Panel" };
@@ -65,9 +66,10 @@ export default async function AdminPage() {
       {/* Nav */}
       <nav className="sticky top-0 z-40 bg-brand-green">
         <div className="max-w-5xl mx-auto px-4 h-14 flex items-center gap-3">
-          <span className="font-display text-lg font-bold text-white flex-1">
-            AsoLink <span className="text-white/60 font-normal text-sm">Admin</span>
-          </span>
+          <div className="flex items-center gap-2 flex-1">
+            <Logo size="sm" href="/admin" invert />
+            <span className="text-white/60 font-normal text-xs">Admin</span>
+          </div>
           <span className="text-white/60 text-xs truncate max-w-[180px] hidden sm:block">{user.email}</span>
           <AdminLogout />
         </div>

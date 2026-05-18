@@ -47,8 +47,9 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
         <div className="bg-white rounded-2xl border border-border p-8 print:border-none print:shadow-none print:rounded-none">
           {/* Header */}
           <div className="text-center border-b border-border pb-6 mb-6">
-            <div className="font-display text-2xl font-bold text-brand-green mb-1">
-              Aso<span className="text-brand-gold">Link</span>
+            <div className="flex justify-center mb-1">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/logo.svg" alt="AsoLink" style={{ height: 32 }} />
             </div>
             <div className="text-xs text-text-muted">Official Payment Receipt</div>
           </div>

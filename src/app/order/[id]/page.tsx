@@ -2,6 +2,7 @@
 
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
+import Logo from "@/components/Logo";
 
 import { CheckCircle, Package, Truck, MapPin, Clock, AlertTriangle } from "lucide-react";
 import { formatNaira } from "@/utils/formatters";
@@ -102,9 +103,7 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
     <div className="min-h-screen bg-surface">
       <div className="bg-white border-b border-border">
         <div className="max-w-lg mx-auto px-4 h-14 flex items-center justify-between">
-          <Link href="/" className="font-display text-lg font-bold text-brand-green">
-            Aso<span className="text-brand-gold">Link</span>
-          </Link>
+          <Logo href="/" size="sm" />
           {isPaid && (
             <Link href={`/order/${id}/receipt`}
               className="text-sm text-brand-green hover:underline flex items-center gap-1">
