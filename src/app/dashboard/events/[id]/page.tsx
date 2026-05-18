@@ -51,7 +51,7 @@ export default async function EventDetailPage({
   };
   const typedOrders = orders as OrderItem[];
   const paidOrders = typedOrders.filter((o) =>
-    ["paid", "confirmed", "delivered"].includes(o.status)
+    ["paid", "confirmed", "delivered", "dispatched"].includes(o.status)
   );
   const unpaidOrders = typedOrders.filter((o) =>
     ["pending"].includes(o.status)
@@ -225,7 +225,7 @@ export default async function EventDetailPage({
                   {paidOrders.map((order) => {
                     const { label, color } = formatOrderStatus(order.status);
                     return (
-                      <tr key={order.id} className="hover:bg-surface-2/50">
+                      <tr key={order.id} className="hover:bg-surface-2/50 cursor-pointer" onClick={() => window.location.href=`/dashboard/orders/${order.id}`}>
                         <td className="px-4 py-3">
                           <div className="font-medium text-text">{order.guest_name}</div>
                           <div className="text-xs text-text-muted">{order.guest_phone}</div>
