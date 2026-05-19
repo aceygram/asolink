@@ -146,7 +146,7 @@ function Hero() {
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_rgba(13,110,75,0.12)_0%,_transparent_60%)]" />
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_bottom_left,_rgba(200,149,42,0.08)_0%,_transparent_60%)]" />
 
-      <div className="relative max-w-6xl mx-auto px-4 py-20 md:py-28 w-full">
+      <div className="relative max-w-6xl mx-auto px-4 py-15 md:py-20 w-full">
         <div className="grid lg:grid-cols-2 gap-12 items-center">
 
           {/* Left — copy */}
