@@ -208,7 +208,7 @@ function Hero() {
               </div>
 
               {/* Floating card — payment received */}
-              <div className="absolute -left-4 md:-left-20 top-1/4 bg-white rounded-2xl shadow-card-hover p-3.5 border border-border animate-pulse">
+              <div className="absolute -left-16 md:-left-20 top-1/4 bg-white rounded-2xl shadow-card-hover p-3.5 border border-border animate-pulse">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 bg-brand-green/15 rounded-full flex items-center justify-center shrink-0">
                     <Banknote size={20} className="text-brand-green" />
@@ -221,7 +221,7 @@ function Hero() {
               </div>
 
               {/* Floating card — WhatsApp shared */}
-              <div className="absolute -right-4 md:-right-8 bottom-1/4 bg-white rounded-2xl shadow-card-hover p-3.5 border border-border">
+              <div className="absolute -right-16 md:-right-20 bottom-1/4 bg-white rounded-2xl shadow-card-hover p-3.5 border border-border">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 bg-[#25D366]/15 rounded-full flex items-center justify-center shrink-0">
                     <WhatsAppIcon size={20} className="text-[#25D366]" />
