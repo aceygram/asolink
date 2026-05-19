@@ -204,7 +204,7 @@ function Hero() {
                     priority 
                   />
                 </div>
-                <div className="aspect-[3/4] max-h-[400px]" />
+                <div className="aspect-[3/4] max-h-[550px]" />
               </div>
 
               {/* Floating card — payment received */}
