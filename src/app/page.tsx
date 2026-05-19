@@ -196,7 +196,9 @@ function Hero() {
               {/* Main bride image — swap /images/hero-bride.jpg with your photo */}
               <div className="relative rounded-3xl overflow-hidden shadow-2xl border-4 border-white ring-1 ring-brand-green/20">
                 <div className="absolute inset-0 bg-gradient-to-br from-brand-green/20 to-brand-gold/10 flex items-end justify-center pb-8">
+                <div className="w-full max-w-md px-4">
                     <Image src="/images/hero-bride.jpg" alt="Happy Nigerian bride in Aso-Ebi" fill className="object-cover" priority />
+                </div>
                 </div>
                 <div className="aspect-[4/5]" />
               </div>
