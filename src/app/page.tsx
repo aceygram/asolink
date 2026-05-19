@@ -447,7 +447,7 @@ function WhatsAppSection() {
             </p>
             <ul className="space-y-4">
               {features.map(({ icon: Icon, text }) => (
-                <li key={text} className="flex items-start gap-3">
+                <li key={text} className="flex items-center gap-3">
                   <div className="w-8 h-8 bg-brand-green/10 rounded-xl flex items-center justify-center shrink-0 mt-0.5">
                     <Icon size={16} className="text-brand-green" />
                   </div>
