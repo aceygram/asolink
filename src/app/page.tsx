@@ -234,7 +234,7 @@ function Hero() {
               </div>
 
               {/* Floating card — countdown */}
-              <div className="absolute left-1/2 -translate-x-1/2 -bottom-5 bg-amber-50 border border-amber-200 rounded-2xl px-4 py-2.5 shadow-card">
+              <div className="absolute left-1/2 -translate-x-1/2 -bottom-5 bg-amber-50 border border-amber-200 rounded-2xl px-3 py-2.5 whitespace-nowrap shadow-card">
                 <div className="flex items-center gap-2">
                   <Clock size={16} className="text-amber-600 shrink-0" />
                   <span className="text-xs text-amber-700 font-semibold">
