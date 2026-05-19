@@ -9,7 +9,7 @@ export default function ShareButtons({ url, title, price }: Props) {
   const [copied, setCopied] = useState(false);
 
   const whatsappText = encodeURIComponent(
-    `Pay for your Aso-Ebi — *${title}*\n💰 ${price}\n\n👉 ${url}`
+    `Pay for your Aso-Ebi — *${title}*\nPrice: ${price}\n\n${url}`
   );
 
   const handleNativeShare = async () => {

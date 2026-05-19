@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
-import { CheckCircle, XCircle } from "lucide-react";
+import { CheckCircle, XCircle, Phone, Building, Calendar } from "lucide-react";
 import { formatDate } from "@/utils/formatters";
 
 interface PendingHost {
@@ -26,7 +26,7 @@ export default function AdminKYCQueue({ hosts }: { hosts: PendingHost[] }) {
       });
       const data = await res.json();
       if (!res.ok) { toast.error(data.error || "Action failed"); return; }
-      toast.success(action === "verify" ? "Host verified ✓" : "Host rejected");
+      toast.success(action === "verify" ? "Host verified" : "Host rejected");
       router.refresh();
     } catch { toast.error("Something went wrong"); }
     finally { setProcessing(null); }
@@ -36,7 +36,7 @@ export default function AdminKYCQueue({ hosts }: { hosts: PendingHost[] }) {
     return (
       <div className="py-10 text-center">
         <CheckCircle size={28} className="text-green-500 mx-auto mb-2" />
-        <p className="text-text-muted text-sm">No pending verifications 🎉</p>
+        <p className="text-text-muted text-sm">No pending verifications</p>
       </div>
     );
   }
@@ -49,9 +49,9 @@ export default function AdminKYCQueue({ hosts }: { hosts: PendingHost[] }) {
           <div>
             <div className="font-medium text-text">{host.full_name}</div>
             <div className="text-xs text-text-muted mt-1 space-y-0.5">
-              <div>📞 {host.phone}</div>
-              <div>🏦 {host.account_name} — {host.bank_account_number}</div>
-              <div>📅 Applied {formatDate(host.created_at)}</div>
+              <div className="flex items-center gap-1"><Phone size={11} /> {host.phone}</div>
+              <div className="flex items-center gap-1"><Building size={11} /> {host.account_name} — {host.bank_account_number}</div>
+              <div className="flex items-center gap-1"><Calendar size={11} /> Applied {formatDate(host.created_at)}</div>
             </div>
           </div>
           {/* Action buttons — full width on mobile */}

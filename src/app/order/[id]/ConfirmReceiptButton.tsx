@@ -51,7 +51,7 @@ export default function ConfirmReceiptButton({ orderId }: { orderId: string }) {
         setStep("otp_input");
         return;
       }
-      toast.success("Receipt confirmed! Thank you 🎊");
+      toast.success("Receipt confirmed! Thank you.");
       router.refresh();
     } catch {
       toast.error("Something went wrong");

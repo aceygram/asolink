@@ -224,7 +224,7 @@ export default function CreateEventPage() {
         return;
       }
 
-      toast.success("Event created! Your link is ready to share 🎉");
+      toast.success("Event created! Your link is ready to share.");
       router.push(`/dashboard/events/${result.event_id}`);
     } catch {
       toast.error("Something went wrong. Please try again.");
@@ -297,7 +297,7 @@ export default function CreateEventPage() {
                 {...register("tagline")}
                 type="text"
                 maxLength={120}
-                placeholder="e.g. Owambe vibes only! 🎉"
+                placeholder="e.g. Owambe vibes only!"
                 className="input-base"
               />
             </div>

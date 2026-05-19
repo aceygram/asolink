@@ -6,7 +6,7 @@ import { formatNaira, formatDeadlineCountdown, formatDate } from "@/utils/format
 import type { Metadata } from "next";
 import EventCheckoutForm from "./EventCheckoutForm";
 import ShareButtons from "./ShareButtons";
-import { MapPin, Calendar, Clock, Package } from "lucide-react";
+import { MapPin, Calendar, Clock, Package, ShieldCheck, CreditCard, MessageSquare } from "lucide-react";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
@@ -132,14 +132,18 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         {/* Checkout / closed states */}
         {countdown.isPast ? (
           <div className="card p-8 text-center">
-            <div className="text-4xl mb-3">⏰</div>
+            <div className="w-14 h-14 bg-gray-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
+              <Clock size={28} className="text-gray-400" />
+            </div>
             <h2 className="font-display text-xl font-bold text-text mb-2">Deadline has passed</h2>
             <p className="text-text-muted text-sm">This event is no longer accepting payments.</p>
           </div>
         ) : isSoldOut ? (
           <div className="card p-8 text-center">
-            <div className="text-4xl mb-3">🎊</div>
-            <h2 className="font-display text-xl font-bold text-text mb-2">All slots taken!</h2>
+            <div className="w-14 h-14 bg-brand-green/10 rounded-2xl flex items-center justify-center mx-auto mb-4">
+              <Package size={28} className="text-brand-green" />
+            </div>
+            <h2 className="font-display text-xl font-bold text-text mb-2">All slots taken</h2>
             <p className="text-text-muted text-sm">Contact the host to join a waitlist.</p>
           </div>
         ) : (
@@ -154,11 +158,11 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         )}
 
         <div className="flex items-center justify-center gap-3 py-3 text-xs text-text-muted flex-wrap">
-          <span>🔒 Secured by Paystack</span>
+          <span className="flex items-center gap-1"><ShieldCheck size={13} className="text-brand-green" /> Secured by Paystack</span>
           <span>·</span>
-          <span>💳 Card, Transfer, USSD</span>
+          <span className="flex items-center gap-1"><CreditCard size={13} /> Card, Transfer, USSD</span>
           <span>·</span>
-          <span>📱 SMS receipt</span>
+          <span className="flex items-center gap-1"><MessageSquare size={13} /> SMS receipt</span>
         </div>
         <div className="text-center pb-4">
           <Link href="/find-order" className="text-xs text-text-muted hover:text-brand-green transition-colors">

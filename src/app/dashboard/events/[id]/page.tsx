@@ -70,8 +70,8 @@ export default async function EventDetailPage({
   // WhatsApp share URL with pre-filled message
   const whatsappText = encodeURIComponent(
     `Hi! Please pay for your Aso-Ebi for *${event.title}*.\n\n` +
-    `💰 Price: ${formatNaira(event.price_per_unit)}\n` +
-    `📅 Deadline: ${formatDate(event.deadline)}\n\n` +
+    `Price: ${formatNaira(event.price_per_unit)}\n` +
+    `Deadline: ${formatDate(event.deadline)}\n\n` +
     `👉 Pay here: ${shareUrl}`
   );
   const whatsappUrl = `https://wa.me/?text=${whatsappText}`;

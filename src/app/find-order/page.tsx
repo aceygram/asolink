@@ -5,7 +5,7 @@ import Logo from "@/components/Logo";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Phone, MessageSquare } from "lucide-react";
+import { Phone, MessageSquare, Smartphone } from "lucide-react";
 import toast from "react-hot-toast";
 
 const schema = z.object({
@@ -105,7 +105,7 @@ export default function FindOrderPage() {
             </>
           ) : (
             <div className="card p-8 text-center">
-              <div className="text-5xl mb-5">📱</div>
+              <div className="w-16 h-16 bg-surface-2 rounded-2xl flex items-center justify-center mx-auto mb-5"><Smartphone size={28} className="text-text-muted" /></div>
               <h2 className="font-display text-2xl font-bold text-text mb-3">
                 Check your SMS!
               </h2>

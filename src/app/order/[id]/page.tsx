@@ -3,8 +3,7 @@
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import Logo from "@/components/Logo";
-
-import { CheckCircle, Package, Truck, MapPin, Clock, AlertTriangle } from "lucide-react";
+import { CheckCircle, Package, Truck, MapPin, Clock, AlertTriangle, FileText, ShieldCheck } from "lucide-react";
 import { formatNaira } from "@/utils/formatters";
 import { createClient } from "@/lib/supabase";
 import ConfirmReceiptButton from "./ConfirmReceiptButton";
@@ -85,7 +84,7 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
   if (!order) return (
     <div className="min-h-screen bg-surface flex items-center justify-center px-4 text-center">
       <div>
-        <div className="text-4xl mb-4">🔍</div>
+        <div className="hidden">placeholder</div>
         <h2 className="font-display text-xl font-bold text-text mb-2">Order not found</h2>
         <p className="text-text-muted text-sm">This order may not exist or payment wasn&apos;t completed.</p>
       </div>
@@ -106,8 +105,8 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
           <Logo href="/" size="sm" />
           {isPaid && (
             <Link href={`/order/${id}/receipt`}
-              className="text-sm text-brand-green hover:underline flex items-center gap-1">
-              🧾 Receipt
+              className="text-sm text-brand-green hover:underline flex items-center gap-1.5">
+              <FileText size={14} /> Receipt
             </Link>
           )}
         </div>
@@ -143,7 +142,7 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
               }`}>
                 {isRefunded ? "Refund processed" :
                  isDisputed ? "Dispute under review" :
-                 isDelivered ? "Fabric received ✓" :
+                 isDelivered ? "Fabric received" :
                  order.status === "dispatched" ? "Fabric sent — awaiting your confirmation" :
                  order.status === "confirmed" ? "Fabric being prepared" :
                  isPaid ? "Payment confirmed" : "Awaiting payment"}
@@ -228,7 +227,7 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
 
         {isDisputed && (
           <div className="card p-4 bg-red-50 border border-red-200">
-            <div className="font-semibold text-red-800 text-sm mb-1">🔍 Dispute under review</div>
+            <div className="font-semibold text-red-800 text-sm mb-1"></div>
             <p className="text-xs text-red-700">
               Our team is reviewing your case. Resolution within 48 hours. Questions? Email hello@asolink.ng
             </p>
@@ -237,7 +236,7 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
 
         {isRefunded && (
           <div className="card p-4 bg-green-50 border border-green-200">
-            <div className="font-semibold text-green-800 text-sm mb-1">✓ Refund processed</div>
+            <div className="flex items-center gap-2 font-semibold text-green-800 text-sm mb-1"><ShieldCheck size={14} className="shrink-0" /> Refund processed</div>
             <p className="text-xs text-green-700">A refund has been initiated to your original payment method. Allow 3–5 business days.</p>
           </div>
         )}

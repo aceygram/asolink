@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
-import { CheckCircle, RotateCcw } from "lucide-react";
+import { CheckCircle, RotateCcw, Phone, Tag, Banknote } from "lucide-react";
 import { formatNaira, formatDate } from "@/utils/formatters";
 
 interface Dispute {
@@ -48,9 +48,9 @@ export default function AdminDisputeTable({ disputes }: { disputes: Dispute[] })
           <div>
             <div className="font-medium text-text">{d.guest_name}</div>
             <div className="text-xs text-text-muted mt-1 space-y-0.5">
-              <div>📞 {d.guest_phone}</div>
-              {d.events && <div>🎊 {d.events.title}</div>}
-              <div>💰 {formatNaira(d.amount_paid)} · {formatDate(d.created_at)}</div>
+              <div className="flex items-center gap-1"><Phone size={11} /> {d.guest_phone}</div>
+              {d.events && <div className="flex items-center gap-1"><Tag size={11} /> {d.events.title}</div>}
+              <div className="flex items-center gap-1"><Banknote size={11} /> {formatNaira(d.amount_paid)} · {formatDate(d.created_at)}</div>
             </div>
           </div>
           <div className="flex gap-2">

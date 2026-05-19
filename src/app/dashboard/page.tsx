@@ -185,7 +185,7 @@ export default async function DashboardPage() {
           </div>
           {events.length === 0 ? (
             <div className="py-14 text-center px-6">
-              <div className="text-4xl mb-4">🎊</div>
+              <div className="w-16 h-16 bg-surface-2 rounded-2xl flex items-center justify-center mx-auto mb-4"><Package size={28} className="text-text-muted" /></div>
               <h3 className="font-semibold text-text mb-2">No events yet</h3>
               <p className="text-sm text-text-muted mb-4">Create your first event to start collecting payments.</p>
               <Link href="/create-event" className="btn-primary inline-flex items-center gap-2 text-sm">

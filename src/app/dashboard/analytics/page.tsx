@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createServerComponentClient, createAdminClient } from "@/lib/supabase-server";
 import { formatNaira } from "@/utils/formatters";
-import { ArrowLeft, TrendingUp, Users, Repeat, Star } from "lucide-react";
+import { ArrowLeft, TrendingUp, Users, Repeat, Star, BarChart2 } from "lucide-react";
 import type { Metadata } from "next";
 import RevenueChart from "./RevenueChart";
 import DashboardLayout from "@/components/DashboardLayout";
@@ -204,7 +204,7 @@ export default async function AnalyticsPage() {
 
         {analytics.totalOrders === 0 && (
           <div className="card p-12 text-center">
-            <div className="text-4xl mb-4">📊</div>
+            <div className="w-16 h-16 bg-surface-2 rounded-2xl flex items-center justify-center mx-auto mb-4"><BarChart2 size={28} className="text-text-muted" /></div>
             <h3 className="font-semibold text-text mb-2">No data yet</h3>
             <p className="text-sm text-text-muted">Analytics will appear once you start collecting payments.</p>
           </div>

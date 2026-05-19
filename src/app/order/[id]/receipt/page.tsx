@@ -57,7 +57,8 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
           {/* Status badge */}
           <div className="text-center mb-6">
             <span className="inline-flex items-center gap-2 bg-green-50 text-green-700 font-semibold px-4 py-2 rounded-full text-sm">
-              ✓ Payment Confirmed
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+              Payment Confirmed
             </span>
           </div>
 
