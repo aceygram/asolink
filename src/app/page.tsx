@@ -195,32 +195,7 @@ function Hero() {
               {/* Main bride image — swap /images/hero-bride.jpg with your photo */}
               <div className="relative rounded-3xl overflow-hidden shadow-2xl border-4 border-white ring-1 ring-brand-green/20">
                 <div className="absolute inset-0 bg-gradient-to-br from-brand-green/20 to-brand-gold/10 flex items-end justify-center pb-8">
-                  {/* Placeholder silhouette — replace with real bride photo */}
-                  <svg viewBox="0 0 200 260" className="w-full h-full absolute inset-0" fill="none">
-                    <rect width="200" height="260" fill="url(#heroGrad)"/>
-                    <defs>
-                      <linearGradient id="heroGrad" x1="0" y1="0" x2="200" y2="260" gradientUnits="userSpaceOnUse">
-                        <stop offset="0%" stopColor="#0D6E4B" stopOpacity="0.15"/>
-                        <stop offset="100%" stopColor="#C8952A" stopOpacity="0.25"/>
-                      </linearGradient>
-                    </defs>
-                    {/* Stylised fabric/Adire pattern */}
-                    <circle cx="100" cy="260" r="120" fill="#0D6E4B" fillOpacity="0.08"/>
-                    <circle cx="100" cy="260" r="80" fill="#0D6E4B" fillOpacity="0.06"/>
-                    {/* Person silhouette */}
-                    <ellipse cx="100" cy="70" rx="28" ry="32" fill="#0D6E4B" fillOpacity="0.5"/>
-                    <path d="M60 260 C60 180 75 155 100 150 C125 155 140 180 140 260Z" fill="#0D6E4B" fillOpacity="0.45"/>
-                    <path d="M60 175 C45 185 42 210 48 230 L60 225Z" fill="#0D6E4B" fillOpacity="0.35"/>
-                    <path d="M140 175 C155 185 158 210 152 230 L140 225Z" fill="#0D6E4B" fillOpacity="0.35"/>
-                    {/* Gele head-tie suggestion */}
-                    <ellipse cx="100" cy="52" rx="35" ry="18" fill="#C8952A" fillOpacity="0.6"/>
-                    <path d="M65 52 Q100 35 135 52 L130 58 Q100 44 70 58Z" fill="#C8952A" fillOpacity="0.5"/>
-                  </svg>
-                  {/* 
-                    TO REPLACE: Drop your bride photo at /public/images/hero-bride.jpg
-                    Then uncomment this Image tag and remove the SVG above:
                     <Image src="/images/hero-bride.jpg" alt="Happy Nigerian bride in Aso-Ebi" fill className="object-cover" priority />
-                  */}
                 </div>
                 <div className="aspect-[4/5]" />
               </div>
