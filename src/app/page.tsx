@@ -208,27 +208,27 @@ function Hero() {
               </div>
 
               {/* Floating card — payment received */}
-              <div className="absolute -left-8 md:-left-20 top-1/8 bg-white rounded-2xl shadow-card-hover p-3.5 border border-border animate-pulse">
+              <div className="absolute -left-8 md:-left-20 top-1/8 bg-white rounded-2xl shadow-card-hover px-3 py-2 border border-border animate-pulse">
                 <div className="flex items-center gap-3">
                   <div className="w-10 sm:w-8 h-10 sm:h-8 bg-brand-green/15 rounded-full flex items-center justify-center shrink-0">
                     <Banknote size={18} className="text-brand-green" />
                   </div>
                   <div>
                     <p className="text-xs text-text-muted">Payment received</p>
-                    <p className="font-bold text-sm text-text">₦25,000</p>
+                    <p className="font-bold text-text">₦25,000</p>
                   </div>
                 </div>
               </div>
 
               {/* Floating card — WhatsApp shared */}
-              <div className="absolute -right-8 md:-right-20 bottom-1/8 bg-white rounded-2xl shadow-card-hover p-3.5 border border-border">
+              <div className="absolute -right-8 md:-right-20 bottom-1/8 bg-white rounded-2xl shadow-card-hover px-3 py-2 border border-border">
                 <div className="flex items-center gap-3">
                   <div className="w-10 sm:w-8 h-10 sm:h-8 bg-[#25D366]/15 rounded-full flex items-center justify-center shrink-0">
                     <WhatsAppIcon size={18} className="text-[#25D366]" />
                   </div>
                   <div>
                     <p className="text-xs text-text-muted">Shared via WhatsApp</p>
-                    <p className="font-bold text-sm text-text">12 guests paid</p>
+                    <p className="font-bold text-text">12 guests paid</p>
                   </div>
                 </div>
               </div>
