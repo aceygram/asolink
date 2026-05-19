@@ -359,7 +359,7 @@ function WhatsAppSection() {
             <div className="absolute inset-0 bg-[#25D366]/10 rounded-full blur-3xl scale-75" />
 
             {/* Phone frame */}
-            <div className="relative w-64 md:w-72">
+            <div className="relative w-72">
               <div className="bg-[#1A1A1A] rounded-[3rem] p-2 shadow-2xl ring-4 ring-black/10">
                 <div className="bg-[#E5DDD5] rounded-[2.5rem] overflow-hidden">
                   {/* Status bar */}
