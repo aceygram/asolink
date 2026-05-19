@@ -146,7 +146,7 @@ function Hero() {
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_rgba(13,110,75,0.12)_0%,_transparent_60%)]" />
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_bottom_left,_rgba(200,149,42,0.08)_0%,_transparent_60%)]" />
 
-      <div className="relative max-w-6xl mx-auto px-4 py-15 md:py-20 w-full">
+      <div className="relative max-w-6xl mx-auto px-4 pt-8 pb-16 md:py-20 w-full">
         <div className="grid lg:grid-cols-2 gap-12 items-center">
 
           {/* Left — copy */}
@@ -208,36 +208,36 @@ function Hero() {
               </div>
 
               {/* Floating card — payment received */}
-              <div className="absolute -left-16 md:-left-20 top-1/4 bg-white rounded-2xl shadow-card-hover p-3.5 border border-border animate-pulse">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-brand-green/15 rounded-full flex items-center justify-center shrink-0">
-                    <Banknote size={20} className="text-brand-green" />
+              <div className="absolute left-2 md:-left-20 top-1/4 bg-white rounded-2xl shadow-card-hover p-3 border border-border animate-pulse md:p-3.5">
+                <div className="flex items-center gap-2 md:gap-3">
+                  <div className="w-8 h-8 md:w-10 md:h-10 bg-brand-green/15 rounded-full flex items-center justify-center shrink-0">
+                    <Banknote size={18} className="text-brand-green md:size-20" />
                   </div>
                   <div>
-                    <p className="text-xs text-text-muted">Payment received</p>
-                    <p className="font-bold text-text">₦25,000</p>
+                    <p className="text-[10px] md:text-xs text-text-muted">Payment received</p>
+                    <p className="font-bold text-text text-sm md:text-base">₦25,000</p>
                   </div>
                 </div>
               </div>
 
               {/* Floating card — WhatsApp shared */}
-              <div className="absolute -right-16 md:-right-20 bottom-1/4 bg-white rounded-2xl shadow-card-hover p-3.5 border border-border">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-[#25D366]/15 rounded-full flex items-center justify-center shrink-0">
-                    <WhatsAppIcon size={20} className="text-[#25D366]" />
+              <div className="absolute right-2 md:-right-20 bottom-1/4 bg-white rounded-2xl shadow-card-hover p-3 border border-border md:p-3.5">
+                <div className="flex items-center gap-2 md:gap-3">
+                  <div className="w-8 h-8 md:w-10 md:h-10 bg-[#25D366]/15 rounded-full flex items-center justify-center shrink-0">
+                    <WhatsAppIcon size={18} className="text-[#25D366] md:size-20" />
                   </div>
                   <div>
-                    <p className="text-xs text-text-muted">Shared via WhatsApp</p>
-                    <p className="font-bold text-text">12 guests paid</p>
+                    <p className="text-[10px] md:text-xs text-text-muted">Shared via WhatsApp</p>
+                    <p className="font-bold text-text text-sm md:text-base">12 guests paid</p>
                   </div>
                 </div>
               </div>
 
               {/* Floating card — countdown */}
-              <div className="absolute left-1/2 -translate-x-1/2 -bottom-5 bg-amber-50 border border-amber-200 rounded-2xl px-4 py-2.5 shadow-card">
+              <div className="absolute left-1/2 -translate-x-1/2 -bottom-2 md:-bottom-5 bg-amber-50 border border-amber-200 rounded-2xl px-3 py-2 md:px-4 md:py-2.5 shadow-card whitespace-nowrap">
                 <div className="flex items-center gap-2">
-                  <Clock size={16} className="text-amber-600 shrink-0" />
-                  <span className="text-xs text-amber-700 font-semibold">
+                  <Clock size={14} className="text-amber-600 shrink-0 md:size-16" />
+                  <span className="text-[10px] md:text-xs text-amber-700 font-semibold">
                     {pad(t.h)}:{pad(t.m)}:{pad(t.s)} left to pay
                   </span>
                 </div>
