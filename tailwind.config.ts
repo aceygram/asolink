@@ -48,6 +48,10 @@ const config: Config = {
           to: { opacity: "1", transform: "translateY(0)" },
         },
       },
+      spacing: {
+        '1/8': '12.5%',
+        '3/8': '37.5%',
+      },
     },
   },
   plugins: [require("tailwindcss-animate")],
