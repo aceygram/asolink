@@ -188,7 +188,7 @@ function Hero() {
 
           {/* Right — bride image + floating cards */}
           <div className="relative order-1 lg:order-2">
-            <div className="relative aspect-[4/5] max-h-[550px] max-w-sm mx-auto lg:max-w-none">
+            <div className="relative aspect-[4/5] max-h-[550px] max-w-xs mx-auto lg:max-w-none">
               {/* Glow blobs */}
               <div className="absolute -top-6 -left-6 w-32 h-32 bg-brand-green/20 rounded-full blur-3xl" />
               <div className="absolute -bottom-6 -right-6 w-40 h-40 bg-brand-gold/20 rounded-full blur-3xl" />
