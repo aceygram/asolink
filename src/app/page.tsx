@@ -193,12 +193,18 @@ function Hero() {
               <div className="absolute -top-6 -left-6 w-32 h-32 bg-brand-green/20 rounded-full blur-3xl" />
               <div className="absolute -bottom-6 -right-6 w-40 h-40 bg-brand-gold/20 rounded-full blur-3xl" />
 
-              {/* Main bride image — swap /images/hero-bride.jpg with your photo */}
-              <div className="relative rounded-3xl overflow-hidden shadow-2xl border-4 border-white ring-1 ring-brand-green/20">
-                <div className="absolute inset-0 bg-gradient-to-br from-brand-green/20 to-brand-gold/10 flex items-end justify-center pb-8">
-                    <Image src="/images/hero-bride.jpg" alt="Happy Nigerian bride in Aso-Ebi" fill className="object-cover" priority />
+              {/* Main bride image */}
+              <div className="relative rounded-3xl overflow-hidden shadow-2xl border-4 border-white ring-1 ring-brand-green/20 max-w-md mx-auto">
+                <div className="absolute inset-0 bg-gradient-to-br from-brand-green/20 to-brand-gold/10 flex items-end justify-center pb-6">
+                  <Image 
+                    src="/images/hero-bride.jpg" 
+                    alt="Happy Nigerian bride in Aso-Ebi" 
+                    fill 
+                    className="object-cover" 
+                    priority 
+                  />
                 </div>
-                <div className="aspect-[3/4]" />
+                <div className="aspect-[3/4] max-h-[400px]" />
               </div>
 
               {/* Floating card — payment received */}
