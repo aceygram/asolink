@@ -359,7 +359,7 @@ function WhatsAppSection() {
             <div className="absolute inset-0 bg-[#25D366]/10 rounded-full blur-3xl scale-75" />
 
             {/* Phone frame */}
-            <div className="relative w-72">
+            <div className="relative w-80">
               <div className="bg-[#1A1A1A] rounded-[3rem] p-2 shadow-2xl ring-4 ring-black/10">
                 <div className="bg-[#E5DDD5] rounded-[2.5rem] overflow-hidden">
                   {/* Status bar */}
@@ -592,7 +592,7 @@ function Pricing() {
         <p className="text-center text-text-muted mt-8 text-sm flex items-center justify-center gap-2">
           <MessageCircle size={16} className="text-[#25D366]" />
           Questions? Chat with us on{" "}
-          <a href="https://wa.me/2349000000000" className="text-[#25D366] hover:underline font-semibold">WhatsApp</a>
+          <a href="https://wa.me/2348064046370" target="_blank" rel="noopener noreferrer" className="text-[#25D366] hover:underline font-semibold">WhatsApp</a>
         </p>
       </div>
     </section>
@@ -686,7 +686,7 @@ function CTA() {
                 className="inline-flex items-center justify-center gap-2 bg-white text-brand-green font-bold py-4 px-8 rounded-xl hover:bg-white/95 transition-all active:scale-95 text-base">
                 <ArrowRight size={20} /> Create your free link
               </Link>
-              <a href="https://wa.me/2349000000000"
+              <a href="https://wa.me/2348064046370" target="_blank" rel="noopener noreferrer"
                 className="inline-flex items-center justify-center gap-2 border-2 border-white text-white font-bold py-4 px-8 rounded-xl hover:bg-white/10 transition-all text-base">
                 <WhatsAppIcon size={20} /> Chat on WhatsApp
               </a>
@@ -767,7 +767,7 @@ function Footer() {
                   <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.746l7.73-8.835L1.254 2.25H8.08l4.253 5.622 5.911-5.622zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
                 </svg>
               </a>
-              <a href="https://wa.me/2349000000000" aria-label="WhatsApp" className="text-white/50 hover:text-[#25D366] transition-colors">
+              <a href="https://wa.me/2348064046370" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" className="text-white/50 hover:text-[#25D366] transition-colors">
                 <WhatsAppIcon size={20} />
               </a>
               <a href="mailto:hello@asolink.ng" aria-label="Email" className="text-white/50 hover:text-white transition-colors">
