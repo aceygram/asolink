@@ -188,7 +188,7 @@ function Hero() {
 
           {/* Right — bride image + floating cards */}
           <div className="relative order-1 lg:order-2">
-            <div className="relative aspect-[4/5] max-w-sm mx-auto lg:max-w-none">
+            <div className="relative aspect-[4/5] max-h-[550px] max-w-sm mx-auto lg:max-w-none">
               {/* Glow blobs */}
               <div className="absolute -top-6 -left-6 w-32 h-32 bg-brand-green/20 rounded-full blur-3xl" />
               <div className="absolute -bottom-6 -right-6 w-40 h-40 bg-brand-gold/20 rounded-full blur-3xl" />
@@ -208,7 +208,7 @@ function Hero() {
               </div>
 
               {/* Floating card — payment received */}
-              <div className="absolute -left-4 md:-left-8 top-1/4 bg-white rounded-2xl shadow-card-hover p-3.5 border border-border animate-pulse">
+              <div className="absolute -left-4 md:-left-20 top-1/4 bg-white rounded-2xl shadow-card-hover p-3.5 border border-border animate-pulse">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 bg-brand-green/15 rounded-full flex items-center justify-center shrink-0">
                     <Banknote size={20} className="text-brand-green" />
