@@ -1,7 +1,8 @@
 "use client";
 
-import { use, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useParams } from "next/navigation";
 import Logo from "@/components/Logo";
 import { CheckCircle, Package, Truck, MapPin, Clock, AlertTriangle, FileText, ShieldCheck } from "lucide-react";
 import { formatNaira } from "@/utils/formatters";
@@ -50,8 +51,9 @@ function TimelineStep({ label, done, active, last }: {
   );
 }
 
-export default function OrderPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = use(params);
+export default function OrderPage() {
+  const params = useParams();
+  const id = params.id as string;
   const [order, setOrder] = useState<OrderData | null>(null);
   const [loading, setLoading] = useState(true);
 
