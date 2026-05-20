@@ -6,7 +6,7 @@ import Image from "next/image";
 
 import Logo from "@/components/Logo";
 import {
-  ArrowRight, Menu, X, MessageCircle, Link2, Share2, CreditCard,
+  ArrowRight, MessageCircle, X, Link2, Share2, CreditCard,
   CheckCircle, Clock, Truck, Star, Quote, Check,
   Banknote, Smartphone, ShieldCheck, ChevronDown,
   Users, Heart, Mail, Bell,
@@ -74,62 +74,146 @@ function useCountdown() {
 }
 
 // ── NAVBAR ────────────────────────────────────────────────
+const NAV_LINKS = [
+  { href: "#how-it-works", label: "How it Works" },
+  { href: "#pricing",      label: "Pricing" },
+  { href: "#testimonials", label: "Testimonials" },
+];
+
 function Navbar() {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+
   useEffect(() => {
     const fn = () => setScrolled(window.scrollY > 20);
     window.addEventListener("scroll", fn);
     return () => window.removeEventListener("scroll", fn);
   }, []);
 
+  // Lock body scroll while menu is open
+  useEffect(() => {
+    document.body.style.overflow = open ? "hidden" : "";
+    return () => { document.body.style.overflow = ""; };
+  }, [open]);
+
+  const close = () => setOpen(false);
+
   return (
-    <nav className={`fixed top-0 inset-x-0 z-50 transition-all duration-300 ${scrolled ? "bg-white/95 backdrop-blur-md shadow-sm border-b border-border" : "bg-transparent"}`}>
-      <div className="max-w-6xl mx-auto px-4">
-        <div className="flex items-center justify-between h-16">
-          <Logo href="/" size="md" />
+    <>
+      {/* ── Top bar ──────────────────────────────────── */}
+      <nav className={`fixed top-0 inset-x-0 z-50 transition-all duration-300 ${
+        scrolled || open
+          ? "bg-white/98 backdrop-blur-md shadow-sm border-b border-border"
+          : "bg-transparent"
+      }`}>
+        <div className="max-w-6xl mx-auto px-4">
+          <div className="flex items-center justify-between h-16">
+            <Logo href="/" size="md" />
 
-          {/* Desktop links */}
-          <div className="hidden md:flex items-center gap-7">
-            {["#how-it-works:How it Works", "#pricing:Pricing", "#testimonials:Testimonials"].map((item) => {
-              const [href, label] = item.split(":");
-              return (
-                <a key={href} href={href} className="text-sm text-text-muted hover:text-text transition-colors font-medium">{label}</a>
-              );
-            })}
-          </div>
-
-          <div className="hidden md:flex items-center gap-3">
-            <Link href="/login" className="text-sm font-medium text-text-muted hover:text-text px-3 py-2 rounded-xl transition-colors">Log in</Link>
-            <Link href="/signup" className="btn-primary text-sm py-2 px-5 flex items-center gap-2">
-              <ArrowRight size={16} /> Get started free
-            </Link>
-          </div>
-
-          <button className="md:hidden p-2 rounded-xl hover:bg-surface-2" onClick={() => setOpen(!open)}>
-            {open ? <X size={22} /> : <Menu size={22} />}
-          </button>
-        </div>
-
-        {/* Mobile menu */}
-        {open && (
-          <div className="md:hidden py-4 border-t border-border bg-white/95 backdrop-blur-md">
-            <div className="flex flex-col gap-3 pb-4">
-              {["#how-it-works:How it Works", "#pricing:Pricing", "#testimonials:Testimonials"].map((item) => {
-                const [href, label] = item.split(":");
-                return <a key={href} href={href} onClick={() => setOpen(false)} className="text-sm text-text-muted hover:text-text py-1">{label}</a>;
-              })}
+            {/* Desktop nav links */}
+            <div className="hidden md:flex items-center gap-7">
+              {NAV_LINKS.map(({ href, label }) => (
+                <a key={href} href={href}
+                  className="text-sm text-text-muted hover:text-text transition-colors font-medium">
+                  {label}
+                </a>
+              ))}
             </div>
-            <div className="flex flex-col gap-2 pt-3 border-t border-border">
-              <Link href="/login" className="text-sm text-text-muted text-center py-2">Log in</Link>
-              <Link href="/signup" className="btn-primary text-sm text-center py-3 flex items-center justify-center gap-2">
+
+            {/* Desktop CTA */}
+            <div className="hidden md:flex items-center gap-3">
+              <Link href="/login"
+                className="text-sm font-medium text-text-muted hover:text-text px-3 py-2 rounded-xl transition-colors">
+                Log in
+              </Link>
+              <Link href="/signup"
+                className="btn-primary text-sm py-2 px-5 flex items-center gap-2">
                 <ArrowRight size={16} /> Get started free
               </Link>
             </div>
+
+            {/* Hamburger */}
+            <button
+              onClick={() => setOpen((o) => !o)}
+              aria-label={open ? "Close menu" : "Open menu"}
+              className="md:hidden relative w-10 h-10 flex items-center justify-center rounded-xl hover:bg-surface-2 transition-colors">
+              {/* Animated three-line → X morph */}
+              <span className={`absolute block w-5 h-0.5 bg-text rounded-full transition-all duration-200 ${open ? "rotate-45 translate-y-0" : "-translate-y-1.5"}`} />
+              <span className={`absolute block w-5 h-0.5 bg-text rounded-full transition-all duration-200 ${open ? "opacity-0 scale-x-0" : "opacity-100"}`} />
+              <span className={`absolute block w-5 h-0.5 bg-text rounded-full transition-all duration-200 ${open ? "-rotate-45 translate-y-0" : "translate-y-1.5"}`} />
+            </button>
           </div>
-        )}
+        </div>
+      </nav>
+
+      {/* ── Mobile full-screen menu ───────────────────── */}
+      {/* Backdrop */}
+      <div
+        onClick={close}
+        className={`md:hidden fixed inset-0 z-40 bg-black/40 backdrop-blur-sm transition-opacity duration-200 ${
+          open ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
+        }`}
+      />
+
+      {/* Slide-down panel */}
+      <div className={`md:hidden fixed top-16 inset-x-0 z-40 bg-white border-b border-border shadow-xl transition-all duration-300 ease-out ${
+        open
+          ? "opacity-100 translate-y-0 pointer-events-auto"
+          : "opacity-0 -translate-y-4 pointer-events-none"
+      }`}>
+        <div className="max-w-6xl mx-auto px-4 py-3 pb-6">
+
+          {/* Nav links */}
+          <nav className="mb-4">
+            {NAV_LINKS.map(({ href, label }) => (
+              <a
+                key={href}
+                href={href}
+                onClick={close}
+                className="flex items-center justify-between w-full py-4 border-b border-border/60 text-base font-medium text-text hover:text-brand-green transition-colors group">
+                {label}
+                <ArrowRight size={16} className="text-text-muted group-hover:text-brand-green transition-colors" />
+              </a>
+            ))}
+          </nav>
+
+          {/* Auth CTAs */}
+          <div className="flex flex-col gap-3 pt-2">
+            <Link
+              href="/signup"
+              onClick={close}
+              className="btn-primary w-full flex items-center justify-center gap-2 py-4 text-base">
+              <ArrowRight size={18} /> Get started free
+            </Link>
+            <Link
+              href="/login"
+              onClick={close}
+              className="btn-secondary w-full flex items-center justify-center py-4 text-base">
+              Log in
+            </Link>
+          </div>
+
+          {/* Quick links */}
+          <div className="flex items-center justify-center gap-5 pt-5 mt-3 border-t border-border/60">
+            <a href="https://wa.me/2348064046370" target="_blank" rel="noopener noreferrer"
+              onClick={close}
+              className="flex items-center gap-1.5 text-xs text-text-muted hover:text-[#25D366] transition-colors">
+              <WhatsAppIcon size={14} /> WhatsApp us
+            </a>
+            <span className="text-border">|</span>
+            <Link href="/find-order" onClick={close}
+              className="text-xs text-text-muted hover:text-brand-green transition-colors">
+              Find my order
+            </Link>
+            <span className="text-border">|</span>
+            <a href="mailto:hello@asolink.ng" onClick={close}
+              className="flex items-center gap-1.5 text-xs text-text-muted hover:text-text transition-colors">
+              <Mail size={13} /> Email us
+            </a>
+          </div>
+        </div>
       </div>
-    </nav>
+    </>
   );
 }
 
