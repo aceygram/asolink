@@ -5,7 +5,7 @@
 // ============================================================
 
 const RESEND_BASE = "https://api.resend.com";
-const FROM = "AsoLink <notifications@asolink.ng>";
+const FROM = "onboarding@resend.dev";
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "https://asolink.vercel.app";
 
 function getResendKey(): string {
