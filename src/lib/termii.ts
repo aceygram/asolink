@@ -30,16 +30,22 @@ async function sendMessage(
   to: string,
   message: string,
   channel: "generic" | "whatsapp" = "generic"
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{ success: boolean; error?: string; termiiResponse?: unknown }> {
   const key = getTermiiKey();
-
   if (!key) {
-    console.warn("[Termii] TERMII_API_KEY not set — SMS skipped. Add it in Vercel env vars.");
+    console.warn("[Termii] TERMII_API_KEY not set");
     return { success: false, error: "TERMII_API_KEY not configured" };
   }
 
   const normalised = normalisePhone(to);
+  
+  // CRITICAL: "N-Alert" does NOT work for WhatsApp. Force SMS if sender isn't configured.
   const sender = process.env.TERMII_SENDER_ID || "N-Alert";
+  
+  if (channel === "whatsapp" && sender === "N-Alert") {
+    console.warn("[Termii] Skipping WhatsApp — 'N-Alert' is SMS-only. Falling back to SMS.");
+    return { success: false, error: "WhatsApp sender not configured" };
+  }
 
   const body = {
     api_key: key,
@@ -50,44 +56,45 @@ async function sendMessage(
     channel,
   };
 
-  console.log(`[Termii] Sending ${channel} to ${normalised.slice(0,9)}**** via sender "${sender}"`);
+  console.log(`[Termii] Sending ${channel} to ${normalised.slice(0,9)}**** via "${sender}"`);
 
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const res = await fetch(`${TERMII_BASE}/sms/send`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
+  try {
+    const res = await fetch(`${TERMII_BASE}/sms/send`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
 
-      const responseText = await res.text();
+    const responseText = await res.text();
+    console.log(`[Termii] Raw response: ${responseText}`);
 
-      if (!res.ok) {
-        console.error(`[Termii] HTTP ${res.status} on attempt ${attempt + 1}:`, responseText.slice(0, 200));
-        if (attempt === 1) return { success: false, error: `HTTP ${res.status}: ${responseText.slice(0, 100)}` };
-        await new Promise((r) => setTimeout(r, 1000)); // wait 1s before retry
-        continue;
-      }
+    let parsed: Record<string, unknown> = {};
+    try { parsed = JSON.parse(responseText); } catch { /* ignore */ }
 
-      // Parse response to check Termii-level success
-      let parsed: Record<string, unknown> = {};
-      try { parsed = JSON.parse(responseText); } catch { /* ignore */ }
-
-      if (parsed.code === "ok" || parsed.message_id) {
-        console.log(`[Termii] Sent successfully to ${normalised.slice(0,9)}****`);
-        return { success: true };
-      } else {
-        // Termii returned 200 but with an error in body
-        console.error(`[Termii] Send failed (200 but error):`, responseText.slice(0, 200));
-        if (attempt === 1) return { success: false, error: responseText.slice(0, 100) };
-        continue;
-      }
-    } catch (err) {
-      console.error(`[Termii] Network error attempt ${attempt + 1}:`, err);
-      if (attempt === 1) return { success: false, error: String(err) };
+    if (!res.ok) {
+      console.error(`[Termii] HTTP ${res.status}:`, parsed);
+      return { success: false, error: `HTTP ${res.status}: ${JSON.stringify(parsed)}` };
     }
+
+    // Termii returns 200 but check the actual code field
+    if (parsed.code !== "ok") {
+      console.error(`[Termii] API rejected:`, parsed);
+      return { success: false, error: `Termii error: ${parsed.message || JSON.stringify(parsed)}` };
+    }
+
+    // Check if message_id exists (actual delivery queued)
+    if (!parsed.message_id && !parsed.message) {
+      console.error(`[Termii] No message_id returned:`, parsed);
+      return { success: false, error: "No message_id — likely no credits or blocked sender" };
+    }
+
+    console.log(`[Termii] Queued successfully:`, { message_id: parsed.message_id, balance: parsed.balance });
+    return { success: true, termiiResponse: parsed };
+
+  } catch (err) {
+    console.error(`[Termii] Network error:`, err);
+    return { success: false, error: String(err) };
   }
-  return { success: false, error: "Max retries exceeded" };
 }
 
 // ── Send OTP ──────────────────────────────────────────────
