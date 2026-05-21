@@ -7,6 +7,7 @@ import {
 } from "@/lib/termii";
 import {
   emailHostNewOrder,
+  emailGuestOrderConfirmed,
 } from "@/lib/email";
 import { koboToNaira } from "@/utils/formatters";
 
@@ -45,7 +46,7 @@ async function handleChargeSuccess(
 ) {
   const reference = data.reference as string;
   const amountKobo = data.amount as number;
-  // metadata available for future use: data.metadata
+  const metadata = (data.metadata as Record<string, string>) ?? {};
   if (!reference) return;
 
   const { data: order } = await admin
@@ -125,6 +126,22 @@ async function handleChargeSuccess(
       amountNaira,
       eventTitle: event.title,
       eventId: event.id,
+    }).catch(console.error);
+  }
+
+  // Email: guest order confirmation (uses email from Paystack metadata)
+  const guestEmail = metadata.guest_email;
+  if (guestEmail && guestEmail.includes("@") && !guestEmail.includes("@orders.asolink.ng")) {
+    emailGuestOrderConfirmed({
+      to: guestEmail,
+      guestName: order.guest_name,
+      eventTitle: event.title,
+      size: order.size,
+      amountNaira,
+      orderId: order.id,
+      pickupAddress: event.pickup_address as string,
+      deadline: event.deadline as string,
+      deliveryType: order.delivery_type,
     }).catch(console.error);
   }
 }

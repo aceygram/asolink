@@ -51,6 +51,7 @@ export interface InitializePaymentParams {
     order_id: string;
     guest_name: string;
     guest_phone: string;
+    guest_email?: string;
     size: string;
     cancel_action?: string;
   };

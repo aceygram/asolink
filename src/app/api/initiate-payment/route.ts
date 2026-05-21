@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
     }
 
-    const { event_id, ...orderData } = body as { event_id: string } & Record<string, unknown>;
+    const { event_id, guest_email, ...orderData } = body as { event_id: string; guest_email?: string } & Record<string, unknown>;
 
     if (!event_id || typeof event_id !== "string") {
       return NextResponse.json({ error: "event_id is required" }, { status: 400 });
@@ -118,7 +118,9 @@ export async function POST(request: NextRequest) {
 
     // ── Initialise Paystack payment ───────────────────────
     // Use a placeholder email format since Paystack requires email
-    const guestEmail = `guest-${order.id.slice(0, 8)}@orders.asolink.ng`;
+    const guestEmail = (guest_email && guest_email.includes("@"))
+      ? guest_email
+      : `guest-${order.id.slice(0, 8)}@orders.asolink.ng`;
 
     const paystackRes = await initializePayment({
       email: guestEmail,
@@ -129,6 +131,7 @@ export async function POST(request: NextRequest) {
         order_id: order.id,
         guest_name: data.guest_name,
         guest_phone: data.guest_phone,
+        guest_email: guest_email ?? "",
         size: data.size,
         cancel_action: `${process.env.NEXT_PUBLIC_APP_URL}/e/${event.slug}`,
       },

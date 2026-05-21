@@ -85,12 +85,16 @@ export const createEventSchema = z.object({
     .min(0, "Delivery fee cannot be negative")
     .optional(),
   total_slots: z
-    .number()
-    .int()
-    .min(1, "Minimum 1 slot")
-    .max(10000, "Too many slots")
-    .optional()
-    .nullable(),
+    .any()
+    .transform((v): number | null => {
+      if (v === null || v === undefined || v === "") return null;
+      const n = typeof v === "number" ? v : Number(v);
+      if (isNaN(n)) return null;
+      return n;
+    })
+    .pipe(
+      z.number().int().min(1, "Minimum 1 slot").max(10000, "Too many slots").nullable()
+    ),
 }).refine(
   (data) => !data.delivery_enabled || (data.delivery_fee_naira !== undefined && data.delivery_fee_naira >= 0),
   {
@@ -108,6 +112,7 @@ export const orderSchema = z.object({
     .max(100, "Name is too long"),
   guest_phone: nigerianPhone,
   guest_whatsapp: nigerianPhone,
+  guest_email: z.string().email("Enter a valid email").optional().or(z.literal("")),
   size: z.string().min(1, "Select a size"),
   delivery_type: z.enum(["pickup", "delivery"]),
   delivery_address: z.string().optional(),
