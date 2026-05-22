@@ -5,7 +5,7 @@
 // ============================================================
 
 const RESEND_BASE = "https://api.resend.com";
-const FROM = "promiseokeke797@gmail.com";
+const FROM = "onboarding@resend.dev"; // Verified sender in Resend dashboard (use your own domain for production)
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "https://asolink.vercel.app";
 
 function getResendKey(): string {
