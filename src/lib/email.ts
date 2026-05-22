@@ -83,16 +83,16 @@ export async function emailGuestOrderConfirmed({
 
   return sendEmail({
     to,
-    subject: `✅ Payment Confirmed — ${eventTitle} Aso-Ebi`,
+    subject: `Payment Confirmed — ${eventTitle} Aso-Ebi`,
     html: wrap(`
-      <h2>Payment confirmed! 🎊</h2>
+      <h2>Payment confirmed!</h2>
       <p>Hi <strong>${guestName}</strong>, your payment has been received.</p>
       <div class="amount">₦${amountNaira.toLocaleString()}</div>
-      <div class="info-row"><span class="info-label">Event</span><span class="info-value">${eventTitle}</span></div>
-      <div class="info-row"><span class="info-label">Size</span><span class="info-value">${size}</span></div>
-      <div class="info-row"><span class="info-label">Collection</span><span class="info-value">${deliveryType === "delivery" ? "Delivery" : `Pickup — ${pickupAddress}`}</span></div>
-      <div class="info-row"><span class="info-label">Deadline</span><span class="info-value">${deadlineDate}</span></div>
-      <div class="info-row"><span class="info-label">Order ID</span><span class="info-value">#${orderId.slice(0,8).toUpperCase()}</span></div>
+      <div class="info-row"><span class="info-label">Event: </span><span class="info-value">${eventTitle}</span></div>
+      <div class="info-row"><span class="info-label">Size: </span><span class="info-value">${size}</span></div>
+      <div class="info-row"><span class="info-label">Collection: </span><span class="info-value">${deliveryType === "delivery" ? "Delivery" : `Pickup — ${pickupAddress}`}</span></div>
+      <div class="info-row"><span class="info-label">Deadline: </span><span class="info-value">${deadlineDate}</span></div>
+      <div class="info-row"><span class="info-label">Order ID: </span><span class="info-value">#${orderId.slice(0,8).toUpperCase()}</span></div>
       <a href="${orderUrl}" class="btn">Track your order →</a>
       <p style="margin-top:8px"><a href="${receiptUrl}" style="color:#0D6E4B;font-size:13px">🧾 View printable receipt</a></p>
     `),
@@ -103,9 +103,9 @@ export async function emailGuestOrderConfirmed({
 export async function emailHostKYCApproved({ to, hostName }: { to: string; hostName: string }) {
   return sendEmail({
     to,
-    subject: "🎉 Identity Verified — You can now receive payouts",
+    subject: "Identity Verified — You can now receive payouts",
     html: wrap(`
-      <h2>You're verified, ${hostName}! 🎉</h2>
+      <h2>You're verified, ${hostName}!</h2>
       <p>Your identity has been successfully verified. You can now create events and request payouts directly to your bank account.</p>
       <a href="${APP_URL}/create-event" class="btn">Create your first event →</a>
     `),
@@ -116,7 +116,7 @@ export async function emailHostKYCApproved({ to, hostName }: { to: string; hostN
 export async function emailHostKYCRejected({ to, hostName, reason }: { to: string; hostName: string; reason?: string }) {
   return sendEmail({
     to,
-    subject: "⚠️ Identity Verification — Action Required",
+    subject: "Identity Verification — Action Required",
     html: wrap(`
       <h2>Verification needs attention</h2>
       <p>Hi <strong>${hostName}</strong>, we couldn't verify your identity with the details provided.</p>
@@ -133,11 +133,11 @@ export async function emailAdminNewKYC({ hostName, hostEmail }: { hostName: stri
   if (!adminEmail) return { success: false, error: "ADMIN_EMAIL not set" };
   return sendEmail({
     to: adminEmail,
-    subject: `🆕 KYC Pending — ${hostName}`,
+    subject: `KYC Pending — ${hostName}`,
     html: wrap(`
       <h2>New KYC submission</h2>
-      <div class="info-row"><span class="info-label">Host</span><span class="info-value">${hostName}</span></div>
-      <div class="info-row"><span class="info-label">Email</span><span class="info-value">${hostEmail}</span></div>
+      <div class="info-row"><span class="info-label">Host: </span><span class="info-value">${hostName}</span></div>
+      <div class="info-row"><span class="info-label">Email: </span><span class="info-value">${hostEmail}</span></div>
       <a href="${APP_URL}/admin" class="btn">Review in Admin Panel →</a>
     `),
   });
@@ -176,13 +176,13 @@ export async function emailAdminNewDispute({
   if (!adminEmail) return { success: false, error: "ADMIN_EMAIL not set" };
   return sendEmail({
     to: adminEmail,
-    subject: `🚨 New Dispute — ${eventTitle}`,
+    subject: `New Dispute — ${eventTitle}`,
     html: wrap(`
       <h2>New dispute raised</h2>
-      <div class="info-row"><span class="info-label">Order</span><span class="info-value">#${orderId.slice(0,8).toUpperCase()}</span></div>
-      <div class="info-row"><span class="info-label">Guest</span><span class="info-value">${guestName}</span></div>
-      <div class="info-row"><span class="info-label">Event</span><span class="info-value">${eventTitle}</span></div>
-      <div class="info-row"><span class="info-label">Amount</span><span class="info-value">₦${(amount/100).toLocaleString()}</span></div>
+      <div class="info-row"><span class="info-label">Order: </span><span class="info-value">#${orderId.slice(0,8).toUpperCase()}</span></div>
+      <div class="info-row"><span class="info-label">Guest: </span><span class="info-value">${guestName}</span></div>
+      <div class="info-row"><span class="info-label">Event: </span><span class="info-value">${eventTitle}</span></div>
+      <div class="info-row"><span class="info-label">Amount: </span><span class="info-value">₦${(amount/100).toLocaleString()}</span></div>
       <a href="${APP_URL}/admin" class="btn">Resolve in Admin Panel →</a>
     `),
   });
@@ -199,11 +199,11 @@ export async function emailHostNewOrder({
     to,
     subject: `New order — ${guestName} paid for ${eventTitle}`,
     html: wrap(`
-      <h2>New order received! 🎊</h2>
+      <h2>New order received!</h2>
       <p>Hi <strong>${hostName}</strong>, someone just paid for your event.</p>
-      <div class="info-row"><span class="info-label">Guest</span><span class="info-value">${guestName}</span></div>
-      <div class="info-row"><span class="info-label">Size</span><span class="info-value">${size}</span></div>
-      <div class="info-row"><span class="info-value">₦${amountNaira.toLocaleString()}</span></div>
+      <div class="info-row"><span class="info-label">Guest: </span><span class="info-value">${guestName}</span></div>
+      <div class="info-row"><span class="info-label">Size: </span><span class="info-value">${size}</span></div>
+      <div class="info-row"><span class="info-label">Amount: </span><span class="info-value">₦${amountNaira.toLocaleString()}</span></div>
       <a href="${APP_URL}/dashboard/events/${eventId}" class="btn">View on dashboard →</a>
     `),
   });
@@ -219,7 +219,7 @@ export async function emailHostEventCreated({
     to,
     subject: `Your event is live — ${eventTitle}`,
     html: wrap(`
-      <h2>Your event is live! 🎉</h2>
+      <h2>Your event is live!</h2>
       <p>Hi <strong>${hostName}</strong>, your Aso-Ebi event <strong>${eventTitle}</strong> is ready to share.</p>
       <div style="background:#F3F2EE;border-radius:12px;padding:16px;font-family:monospace;font-size:13px;word-break:break-all;margin:16px 0">${shareUrl}</div>
       <a href="${shareUrl}" class="btn">Preview event page →</a>

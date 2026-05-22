@@ -142,7 +142,7 @@ export default function PaymentVerifyPage() {
                 Your Aso-Ebi order is confirmed.
               </p>
               <p className="text-text-muted text-sm mb-8">
-                Check your WhatsApp or SMS — we have sent you your order link.
+                Check your Email or SMS — we have sent you your order link.
               </p>
               {orderId ? (
                 <Link

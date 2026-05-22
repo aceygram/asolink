@@ -372,7 +372,7 @@ function HowItWorks() {
       icon: CreditCard,
       step: "03",
       title: "Collect payments",
-      desc: "Guests pay via card, bank transfer or USSD. Every payment is confirmed by SMS receipt immediately — no delays.",
+      desc: "Guests pay via card, bank transfer or USSD. Every payment is confirmed by Email or SMS receipt immediately — no delays.",
     },
     {
       icon: Truck,
@@ -561,7 +561,7 @@ function Pricing() {
         "Card, bank transfer & USSD",
         "Real-time payment dashboard",
         "WhatsApp order tracking",
-        "SMS receipt to guests",
+        "Email or SMS receipt to guests",
         "Manual payout (within 24h)",
       ],
       missing: ["Custom brand colours", "Unlimited events", "Instant payouts", "Export to Excel", "Priority support"],
