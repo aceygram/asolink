@@ -141,11 +141,11 @@ export default async function DashboardPage() {
         <div className="flex items-center justify-between mb-6">
           <div>
             <h1 className="font-display text-2xl font-bold text-text">
-              Hey {host.full_name.split(" ")[0]} 👋
+              Hey, {host.full_name.split(" ")[0]}
             </h1>
             <p className="text-text-muted text-sm mt-0.5">Here&apos;s what&apos;s happening with your events</p>
           </div>
-          <Link href="/create-event" className="btn-primary flex items-center gap-2 text-sm">
+          <Link href="/create-event" className="btn-primary px-3 py-2 flex items-center gap-2 text-sm">
             <Plus size={16} /> New Event
           </Link>
         </div>
