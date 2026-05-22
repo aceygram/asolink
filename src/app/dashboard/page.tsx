@@ -17,7 +17,7 @@ async function getDashboardData(userId: string) {
   const admin = createAdminClient();
   const [hostRes, eventsRes] = await Promise.all([
     admin.from("hosts")
-      .select("full_name, phone, verification_status, total_earnings, subscription_tier, avatar_url")
+      .select("full_name, phone, verification_status, total_earnings, pending_earnings, subscription_tier, avatar_url")
       .eq("id", userId).single(),
     admin.from("events")
       .select("id, title, slug, status, deadline, price_per_unit, created_at, orders(id, status, amount_paid)")
@@ -141,7 +141,7 @@ export default async function DashboardPage() {
         <div className="flex items-center justify-between mb-6">
           <div>
             <h1 className="font-display text-2xl font-bold text-text">
-              Hey {host.full_name.split(" ")[0]}
+              Hey {host.full_name.split(" ")[0]} 👋
             </h1>
             <p className="text-text-muted text-sm mt-0.5">Here&apos;s what&apos;s happening with your events</p>
           </div>
@@ -154,7 +154,13 @@ export default async function DashboardPage() {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
           <StatCard icon={TrendingUp} label="Total collected" value={formatNaira(totalCollected)} color="text-green-600 bg-green-50" />
           <StatCard icon={Wallet} label="Available balance" value={formatNaira(host.total_earnings)}
-            sub={host.total_earnings < MINIMUM_PAYOUT_KOBO ? `Min: ${formatNaira(MINIMUM_PAYOUT_KOBO)}` : "Ready to withdraw"}
+            sub={
+              (host.pending_earnings ?? 0) > 0
+                ? `+ ${formatNaira(host.pending_earnings ?? 0)} in escrow`
+                : host.total_earnings < MINIMUM_PAYOUT_KOBO
+                ? `Min payout: ${formatNaira(MINIMUM_PAYOUT_KOBO)}`
+                : "Ready to withdraw"
+            }
             color="text-brand-green bg-brand-green/10" />
           <StatCard icon={Package} label="Active events" value={String(activeEvents)} color="text-purple-600 bg-purple-50" />
           <StatCard icon={Users} label="Paid orders" value={String(paidOrders.length)}

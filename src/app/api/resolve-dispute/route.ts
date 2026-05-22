@@ -36,8 +36,8 @@ export async function POST(request: NextRequest) {
         .eq("id", order_id);
 
       if (event) {
-        // Only credit host now — funds were held during dispute
-        await admin.rpc("increment_host_earnings", {
+        // Release from escrow to withdrawable
+        await admin.rpc("release_pending_to_earnings", {
           host_id: event.host_id, amount: order.amount_paid,
         });
       }

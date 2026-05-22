@@ -1,3 +1,8 @@
+// POST /api/mark-dispatched
+// Host marks an order as dispatched (fabric sent).
+// Records dispatched_at timestamp which starts the 14-day release clock.
+// Does NOT credit earnings — that happens when guest confirms or after 14 days.
+
 import { NextRequest, NextResponse } from "next/server";
 import { createServerComponentClient, createAdminClient } from "@/lib/supabase-server";
 import { z } from "zod";
@@ -37,9 +42,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Order cannot be marked dispatched at this stage" }, { status: 400 });
   }
 
-  await admin.from("orders").update({ status: "dispatched" }).eq("id", order_id);
+  // Record dispatched_at — starts the 14-day auto-release clock
+  await admin.from("orders").update({
+    status: "dispatched",
+    dispatched_at: new Date().toISOString(),
+  }).eq("id", order_id);
 
-  // Notify guest via internal SMS endpoint
+  // Notify guest via SMS (non-blocking)
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
   const message = `Hi ${order.guest_name.split(" ")[0]}! Your ${event.title} Aso-Ebi (Size: ${order.size}) has been sent. Track: ${appUrl}/order/${order_id}`;
 

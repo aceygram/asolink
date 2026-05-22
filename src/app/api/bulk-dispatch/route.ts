@@ -1,6 +1,3 @@
-// POST /api/bulk-dispatch
-// Host marks ALL paid/confirmed orders for an event as dispatched at once.
-
 import { NextRequest, NextResponse } from "next/server";
 import { createServerComponentClient, createAdminClient } from "@/lib/supabase-server";
 import { z } from "zod";
@@ -22,7 +19,6 @@ export async function POST(request: NextRequest) {
   const { event_id } = result.data;
   const admin = createAdminClient();
 
-  // Verify ownership
   const { data: event } = await admin
     .from("events").select("id, host_id, title").eq("id", event_id).single();
 
@@ -30,10 +26,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  // Update all paid/confirmed orders to dispatched
+  // Mark all paid/confirmed orders as dispatched with dispatched_at timestamp
+  const now = new Date().toISOString();
   const { data: updated, error: updateError } = await admin
     .from("orders")
-    .update({ status: "dispatched" })
+    .update({ status: "dispatched", dispatched_at: now })
     .eq("event_id", event_id)
     .in("status", ["paid", "confirmed"])
     .select("id, guest_name, guest_phone");
@@ -45,7 +42,7 @@ export async function POST(request: NextRequest) {
 
   const count = updated?.length ?? 0;
 
-  // SMS each guest asynchronously
+  // SMS each guest (non-blocking)
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
   if (updated && count > 0) {
     Promise.allSettled(

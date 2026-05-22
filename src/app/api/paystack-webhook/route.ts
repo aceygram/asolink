@@ -85,7 +85,12 @@ async function handleChargeSuccess(
     { order_id: order.id, host_id: event.host_id, type: "fee", amount: feeKobo, paystack_reference: `FEE-${reference}`, status: "success" },
   ]);
 
-  await admin.rpc("increment_host_earnings", { host_id: event.host_id, amount: netAmount });
+  // Funds go into ESCROW (pending_earnings) — NOT withdrawable yet.
+  // They release to total_earnings only when:
+  //  a) Guest confirms receipt, OR
+  //  b) 14 days after host marks dispatched, OR
+  //  c) 21 days after event deadline (never dispatched)
+  await admin.rpc("add_to_pending_earnings", { host_id: event.host_id, amount: netAmount });
 
   const { data: totals } = await admin
     .from("transactions").select("amount")

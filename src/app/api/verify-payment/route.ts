@@ -71,10 +71,11 @@ export async function GET(request: NextRequest) {
         if (event) {
           // Calculate and credit net earnings (3% fee)
           const fee = Math.round(amountPaid * 0.03);
-          await admin.rpc("increment_host_earnings", {
-            host_id: event.host_id,
-            amount: amountPaid - fee,
-          });
+          // Funds go into escrow (pending) not withdrawable balance
+        await admin.rpc("add_to_pending_earnings", {
+          host_id: event.host_id,
+          amount: amountPaid - fee,
+        });
 
           // Record transactions
           await admin.from("transactions").insert([

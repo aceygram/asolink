@@ -85,6 +85,20 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Release escrow: funds now withdrawable by host
+    const { data: event } = await admin
+      .from("events")
+      .select("host_id")
+      .eq("id", order.event_id)
+      .single();
+
+    if (event) {
+      await admin.rpc("release_pending_to_earnings", {
+        host_id: event.host_id,
+        amount: order.amount_paid,
+      });
+    }
+
     return NextResponse.json({ success: true });
   } catch (err) {
     console.error("[confirm-receipt] Error:", err);

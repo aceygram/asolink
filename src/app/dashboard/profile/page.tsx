@@ -35,7 +35,7 @@ export default async function ProfilePage() {
   const admin = createAdminClient();
   const { data: host } = await admin
     .from("hosts")
-    .select("full_name, phone, bank_code, bank_name, bank_account_number, account_name, verification_status, subscription_tier, total_earnings, avatar_url, created_at")
+    .select("full_name, phone, bank_code, bank_name, bank_account_number, account_name, verification_status, subscription_tier, total_earnings, pending_earnings, avatar_url, created_at")
     .eq("id", user.id).single();
 
   if (!host) redirect("/onboarding");
@@ -140,10 +140,21 @@ export default async function ProfilePage() {
           <div className="flex items-center gap-2 font-semibold text-text text-sm">
             <CreditCard size={15} className="text-brand-green" /> Earnings
           </div>
-          <div className="bg-brand-green/5 rounded-xl p-4 text-center">
-            <div className="font-display text-3xl font-bold text-brand-green">{formatNaira(host.total_earnings)}</div>
-            <div className="text-xs text-text-muted mt-1">Available balance</div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="bg-brand-green/5 rounded-xl p-4 text-center">
+              <div className="font-display text-2xl font-bold text-brand-green">{formatNaira(host.total_earnings)}</div>
+              <div className="text-xs text-text-muted mt-1">Available to withdraw</div>
+            </div>
+            <div className="bg-amber-50 rounded-xl p-4 text-center">
+              <div className="font-display text-2xl font-bold text-amber-600">{formatNaira(host.pending_earnings ?? 0)}</div>
+              <div className="text-xs text-text-muted mt-1">In escrow</div>
+            </div>
           </div>
+          {(host.pending_earnings ?? 0) > 0 && (
+            <p className="text-xs text-text-muted bg-amber-50 rounded-xl p-3 leading-relaxed">
+              Escrow funds are released once guests confirm receipt, or automatically 14 days after you mark fabric as sent.
+            </p>
+          )}
         </div>
 
         {/* Payout history */}
