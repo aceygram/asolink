@@ -120,12 +120,14 @@ export async function notifyGuestOrderLink({
     `Track your order here (save this link): ${orderUrl}`;
 
   // Try WhatsApp first, fall back to SMS
-  const wa = await sendMessage(phone, message, "whatsapp");
-  if (!wa.success) {
-    console.log("[Termii] WhatsApp failed, trying SMS fallback");
-    return sendMessage(phone, message, "generic");
-  }
-  return wa;
+  // const wa = await sendMessage(phone, message, "whatsapp");
+  // if (!wa.success) {
+  //   console.log("[Termii] WhatsApp failed, trying SMS fallback");
+  //   return sendMessage(phone, message, "generic");
+  // }
+  // return wa;
+
+  return sendMessage(phone, message, "generic");
 }
 
 // ── Guest: payment confirmation SMS ──────────────────────
