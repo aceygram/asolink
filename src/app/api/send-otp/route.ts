@@ -159,7 +159,7 @@ export async function POST(request: NextRequest) {
     to: order.guest_email,
     otp,
     guestName: order.guest_name || "Guest",
-  }).catch(err => console.error("[send-otp] Email failed:", err));
+  }).catch((err: Error) => console.error("[send-otp] Email failed:", err));
 
   return NextResponse.json({ success: true });
 }
