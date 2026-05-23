@@ -74,13 +74,13 @@ export async function POST(request: NextRequest) {
       .from("orders")
       .update({ status: "delivered", received_at: new Date().toISOString() })
       .eq("id", order_id)
-      .in("status", ["paid", "dispatched"])
-      .select("event_id, amount_paid")
+      .select("event_id, amount_paid, status")
       .single();
 
-    if (!order) {
+    // Then check status manually
+    if (!order || (order.status !== "paid" && order.status !== "dispatched")) {
       return NextResponse.json(
-        { error: "Order not found or cannot be confirmed at this stage" },
+        { error: "Order cannot be confirmed at this stage" },
         { status: 400 }
       );
     }
