@@ -74,7 +74,7 @@ export async function POST(request: NextRequest) {
       .from("orders")
       .update({ status: "delivered", received_at: new Date().toISOString() })
       .eq("id", order_id)
-      .eq("status", "paid") // Only allow if currently paid
+      .in("status", ["paid", "dispatched"])
       .select("event_id, amount_paid")
       .single();
 
