@@ -101,6 +101,8 @@ export async function POST(request: NextRequest) {
         guest_name: data.guest_name,
         guest_phone: data.guest_phone,
         guest_whatsapp: data.guest_whatsapp,
+        guest_email: (guest_email && guest_email.includes("@") && !guest_email.includes("@orders.asolink.ng"))
+          ? guest_email : null,
         size: data.size,
         delivery_type: data.delivery_type,
         delivery_address: data.delivery_address ?? null,
