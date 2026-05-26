@@ -163,3 +163,4 @@ export async function POST(request: NextRequest) {
   await sendOtpBySms(order.guest_phone, otp);
   return NextResponse.json({ success: true, method: "sms" });
 }
+
