@@ -47,3 +47,8 @@ CREATE INDEX IF NOT EXISTS idx_orders_dispatched_at ON orders(dispatched_at)
 
 -- Index for the never-dispatched release query
 CREATE INDEX IF NOT EXISTS idx_orders_pending_events ON orders(event_id, status, created_at);
+
+-- ── Add guest_email to orders ─────────────────────────────
+-- Optional — populated when guest provides email at checkout
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS guest_email TEXT;
+CREATE INDEX IF NOT EXISTS idx_orders_guest_email ON orders(guest_email) WHERE guest_email IS NOT NULL;

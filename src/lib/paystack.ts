@@ -90,18 +90,20 @@ export function verifyPaystackSignature(
   payload: string,
   signature: string
 ): boolean {
-  const secret = getSecretKey(); // ← uses PAYSTACK_SECRET_KEY
-  if (!secret) throw new Error("PAYSTACK_SECRET_KEY is not set");
+  const secret = process.env.PAYSTACK_WEBHOOK_SECRET;
+  if (!secret) throw new Error("PAYSTACK_WEBHOOK_SECRET is not set");
 
   const expectedSignature = crypto
     .createHmac("sha512", secret)
     .update(payload)
     .digest("hex");
 
+  // Use timingSafeEqual to prevent timing attacks
   const sigBuffer = Buffer.from(signature, "hex");
   const expectedBuffer = Buffer.from(expectedSignature, "hex");
 
   if (sigBuffer.length !== expectedBuffer.length) return false;
+
   return crypto.timingSafeEqual(sigBuffer, expectedBuffer);
 }
 
