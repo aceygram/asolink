@@ -111,7 +111,7 @@ export const orderSchema = z.object({
     .min(2, "Enter your full name")
     .max(100, "Name is too long"),
   guest_phone: nigerianPhone,
-  guest_whatsapp: nigerianPhone,
+  guest_whatsapp: nigerianPhone.or(z.literal("")).optional(),
   guest_email: z.string().email("Enter a valid email").optional().or(z.literal("")),
   size: z.string().min(1, "Select a size"),
   delivery_type: z.enum(["pickup", "delivery"]),
