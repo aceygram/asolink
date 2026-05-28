@@ -70,7 +70,7 @@ export async function POST(request: NextRequest) {
 
 async function handleChargeSuccess(
   data: Record<string, unknown>,
-  admin: ReturnType<<typeof createAdminClient>
+  admin: ReturnType<typeof createAdminClient>
 ) {
   try {
     const reference = data.reference as string;
@@ -303,7 +303,7 @@ async function handleChargeSuccess(
 
 async function handleTransferSuccess(
   data: Record<string, unknown>,
-  admin: ReturnType<<typeof createAdminClient>
+  admin: ReturnType<typeof createAdminClient>
 ) {
   try {
     const reference = data.transfer_code as string;
@@ -350,7 +350,7 @@ async function handleTransferSuccess(
 
 async function handleTransferFailed(
   data: Record<string, unknown>,
-  admin: ReturnType<<typeof createAdminClient>
+  admin: ReturnType<typeof createAdminClient>
 ) {
   try {
     const reference = data.transfer_code as string;
