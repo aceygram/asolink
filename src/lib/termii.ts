@@ -16,29 +16,32 @@ function getTermiiKey(): string | null {
   return process.env.TERMII_API_KEY ?? null;
 }
 
-// Normalise Nigerian phone → 2348012345678
-function normalisePhone(phone: string): string {
+function normalisePhone(phone: string | null | undefined): string | null {
+  if (!phone) return null;
   const digits = phone.replace(/\D/g, "");
   if (digits.startsWith("234")) return digits;
   if (digits.startsWith("0")) return "234" + digits.slice(1);
-  if (digits.length === 10) return "234" + digits; // handles 8012345678
-  return digits;
+  if (digits.length === 10) return "234" + digits;
+  return digits.length > 0 ? digits : null;
 }
 
-// Core send — retries once, logs detailed errors for Vercel log visibility
 async function sendMessage(
-  to: string,
+  to: string | null | undefined,
   message: string,
   channel: "generic" | "whatsapp" = "generic"
 ): Promise<{ success: boolean; error?: string }> {
   const key = getTermiiKey();
-
   if (!key) {
-    console.warn("[Termii] TERMII_API_KEY not set — SMS skipped. Add it in Vercel env vars.");
+    console.warn("[Termii] TERMII_API_KEY not set — SMS skipped.");
     return { success: false, error: "TERMII_API_KEY not configured" };
   }
 
   const normalised = normalisePhone(to);
+  if (!normalised) {
+    console.warn("[Termii] Invalid or missing phone number:", to);
+    return { success: false, error: "Invalid phone number" };
+  }
+
   const sender = process.env.TERMII_SENDER_ID || "Asolink NG";
 
   const body = {
@@ -50,7 +53,9 @@ async function sendMessage(
     channel,
   };
 
-  console.log(`[Termii] Sending ${channel} to ${normalised.slice(0,9)}**** via sender "${sender}"`);
+  console.log(
+    `[Termii] Sending ${channel} to ${normalised.slice(0, 9)}**** via sender "${sender}"`
+  );
 
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -63,35 +68,60 @@ async function sendMessage(
       const responseText = await res.text();
 
       if (!res.ok) {
-        console.error(`[Termii] HTTP ${res.status} on attempt ${attempt + 1}:`, responseText.slice(0, 200));
-        if (attempt === 1) return { success: false, error: `HTTP ${res.status}: ${responseText.slice(0, 100)}` };
-        await new Promise((r) => setTimeout(r, 1000)); // wait 1s before retry
+        console.error(
+          `[Termii] HTTP ${res.status} on attempt ${attempt + 1}:`,
+          responseText.slice(0, 200)
+        );
+        if (attempt === 1)
+          return {
+            success: false,
+            error: `HTTP ${res.status}: ${responseText.slice(0, 100)}`,
+          };
+        await new Promise((r) => setTimeout(r, 1000));
         continue;
       }
 
-      // Parse response to check Termii-level success
       let parsed: Record<string, unknown> = {};
-      try { parsed = JSON.parse(responseText); } catch { /* ignore */ }
+      try {
+        parsed = JSON.parse(responseText);
+      } catch {
+        /* ignore */
+      }
 
       if (parsed.code === "ok" || parsed.message_id) {
-        console.log(`[Termii] Sent successfully to ${normalised.slice(0,9)}****`);
+        console.log(`[Termii] Sent successfully to ${normalised.slice(0, 9)}****`);
         return { success: true };
       } else {
-        // Termii returned 200 but with an error in body
-        console.error(`[Termii] Send failed (200 but error):`, responseText.slice(0, 200));
-        if (attempt === 1) return { success: false, error: responseText.slice(0, 100) };
+        console.error(
+          `[Termii] Send failed (200 but error):`,
+          responseText.slice(0, 200)
+        );
+        if (attempt === 1)
+          return { success: false, error: responseText.slice(0, 100) };
+        await new Promise((r) => setTimeout(r, 500));
         continue;
       }
     } catch (err) {
       console.error(`[Termii] Network error attempt ${attempt + 1}:`, err);
       if (attempt === 1) return { success: false, error: String(err) };
+      await new Promise((r) => setTimeout(r, 1000));
     }
   }
   return { success: false, error: "Max retries exceeded" };
 }
 
-// ── Send OTP ──────────────────────────────────────────────
-export async function sendOTP({ phone, otp }: { phone: string; otp: string }) {
+// ── Send OTP ──
+export async function sendOTP({
+  phone,
+  otp,
+}: {
+  phone: string | null | undefined;
+  otp: string;
+}) {
+  if (!phone) {
+    console.warn("[Termii] sendOTP: no phone provided");
+    return { success: false, error: "No phone" };
+  }
   const message = `Your AsoLink confirmation code is ${otp}. Valid for 10 minutes. Do not share this code.`;
   const result = await sendMessage(phone, message, "generic");
   if (!result.success) {
@@ -100,19 +130,32 @@ export async function sendOTP({ phone, otp }: { phone: string; otp: string }) {
   return result;
 }
 
-// ── Guest: order link after payment ──────────────────────
+// ── Guest: order link after payment ──
 export async function notifyGuestOrderLink({
-  phone, guestName, eventTitle, orderId, amount,
+  phone,
+  guestName,
+  eventTitle,
+  orderId,
+  amount,
 }: {
-  phone: string; guestName: string; eventTitle: string; orderId: string; amount: number;
+  phone: string | null | undefined;
+  guestName: string;
+  eventTitle: string;
+  orderId: string;
+  amount: number;
 }) {
+  if (!phone) {
+    console.warn("[Termii] notifyGuestOrderLink: no phone");
+    return { success: false, error: "No phone" };
+  }
   const orderUrl = `${process.env.NEXT_PUBLIC_APP_URL}/order/${orderId}`;
   const message =
-    `Hi ${guestName.split(" ")[0]}! Your payment of N${Math.round(amount).toLocaleString()} for ` +
+    `Hi ${guestName.split(" ")[0]}! Your payment of N${Math.round(
+      amount
+    ).toLocaleString()} for ` +
     `${eventTitle} Aso-Ebi is confirmed. ` +
     `Track your order here (save this link): ${orderUrl}`;
 
-  // Try WhatsApp first, fall back to SMS
   const wa = await sendMessage(phone, message, "whatsapp");
   if (!wa.success) {
     console.log("[Termii] WhatsApp failed, trying SMS fallback");
@@ -120,6 +163,7 @@ export async function notifyGuestOrderLink({
   }
   return wa;
 }
+
 
 // ── Guest: payment confirmation SMS ──────────────────────
 export async function notifyGuestPaymentConfirmed({
