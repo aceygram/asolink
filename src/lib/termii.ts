@@ -39,7 +39,7 @@ async function sendMessage(
   }
 
   const normalised = normalisePhone(to);
-  const sender = process.env.TERMII_SENDER_ID || "N-Alert";
+  const sender = process.env.TERMII_SENDER_ID || "Asolink NG";
 
   const body = {
     api_key: key,
