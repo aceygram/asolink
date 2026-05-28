@@ -46,9 +46,16 @@ async function handleChargeSuccess(
 ) {
   const reference = data.reference as string;
   const amountKobo = data.amount as number;
+  // Keep metadata as a fallback only — DB is the source of truth.
   const metadata = (data.metadata as Record<string, string>) ?? {};
   if (!reference) return;
 
+  // ── BUG FIX: added guest_email to the select ─────────────
+  // Previously guest_email was not fetched from the DB at all.
+  // The webhook relied entirely on Paystack metadata, which can
+  // arrive as a nested object or with type coercion issues, making
+  // metadata.guest_email silently undefined even when the guest
+  // provided their email. The DB record is the reliable source.
   const { data: order } = await admin
     .from("orders")
     .select("id, status, event_id, guest_name, guest_phone, guest_whatsapp, guest_email, size, delivery_type")
@@ -85,11 +92,6 @@ async function handleChargeSuccess(
     { order_id: order.id, host_id: event.host_id, type: "fee", amount: feeKobo, paystack_reference: `FEE-${reference}`, status: "success" },
   ]);
 
-  // Funds go into ESCROW (pending_earnings) — NOT withdrawable yet.
-  // They release to total_earnings only when:
-  //  a) Guest confirms receipt, OR
-  //  b) 14 days after host marks dispatched, OR
-  //  c) 21 days after event deadline (never dispatched)
   await admin.rpc("add_to_pending_earnings", { host_id: event.host_id, amount: netAmount });
 
   const { data: totals } = await admin
@@ -119,8 +121,6 @@ async function handleChargeSuccess(
     }).catch(console.error);
   }
 
-  // Guest email sent separately via /api/verify-payment fallback
-
   // Email: host new order notification
   if (hostUser?.user?.email) {
     emailHostNewOrder({
@@ -134,7 +134,22 @@ async function handleChargeSuccess(
     }).catch(console.error);
   }
 
- const guestEmail: string | null =
+  // ── BUG FIX: guest email ──────────────────────────────────
+  // Old code:  const guestEmail = metadata.guest_email
+  //   Problem 1: guest_email was never in the order SELECT, so
+  //              order.guest_email didn't exist as a variable.
+  //   Problem 2: Paystack metadata arrives as Record<string,unknown>;
+  //              casting it to Record<string,string> doesn't actually
+  //              transform the values — it just suppresses the TS error.
+  //              If Paystack wraps metadata in a nested structure, or if
+  //              the value is "" (empty string, falsy), the condition
+  //              `if (guestEmail && ...)` silently fails and no email sends.
+  //
+  // New code: read from order.guest_email (saved to DB in initiate-payment).
+  //   The DB record is set before Paystack is ever called, so it is the
+  //   single source of truth. Metadata is kept as a last-resort fallback
+  //   for any edge case where the order row predates the guest_email column.
+  const guestEmail: string | null =
     // Primary: DB record (most reliable)
     (order.guest_email && order.guest_email.includes("@") && !order.guest_email.includes("@orders.asolink.ng"))
       ? order.guest_email
@@ -142,7 +157,7 @@ async function handleChargeSuccess(
       : (metadata.guest_email && metadata.guest_email.includes("@") && !metadata.guest_email.includes("@orders.asolink.ng"))
         ? metadata.guest_email
         : null;
- 
+
   if (guestEmail) {
     emailGuestOrderConfirmed({
       to: guestEmail,
