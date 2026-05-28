@@ -166,7 +166,7 @@ async function handleChargeSuccess(
         if (hostUserErr) {
           console.error("[webhook] getUserById error:", hostUserErr.message);
         } else {
-          hostEmail = hostUserData?.data?.user?.email ?? null;
+          hostEmail = hostUserData?.user?.email ?? null;
         }
       } else {
         console.warn(
