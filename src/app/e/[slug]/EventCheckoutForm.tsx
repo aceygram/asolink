@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import toast from "react-hot-toast";
@@ -32,6 +32,7 @@ export default function EventCheckoutForm({
     register,
     handleSubmit,
     watch,
+    setValue,       // ← needed to sync the hidden whatsapp field
     formState: { errors },
   } = useForm<OrderFormData>({
     resolver: zodResolver(orderSchema),
@@ -42,14 +43,49 @@ export default function EventCheckoutForm({
   const selectedSize = watch("size");
   const guestPhone = watch("guest_phone");
 
+  /**
+   * BUG FIX — WhatsApp same-as-phone toggle.
+   *
+   * Problem: when sameWhatsApp=true the <input> for guest_whatsapp is not
+   * rendered, so react-hook-form keeps the field at its defaultValue of "".
+   * Zod's nigerianPhone validator rejects "" and handleSubmit never calls
+   * onSubmit — the form appears frozen with no error shown.
+   *
+   * Fix: keep guest_whatsapp in sync with guest_phone via setValue whenever
+   * the toggle is ON, so Zod always sees a real phone number to validate.
+   * When the toggle is turned OFF, clear the field so the user must type
+   * their own number and Zod validates that instead.
+   */
+  useEffect(() => {
+    if (sameWhatsApp) {
+      // Mirror whatever is currently in guest_phone into guest_whatsapp.
+      // shouldValidate:false stops an eager red error flashing while the
+      // user is still typing their phone number.
+      setValue("guest_whatsapp", guestPhone ?? "", { shouldValidate: false });
+    }
+  }, [sameWhatsApp, guestPhone, setValue]);
+
+  // When the user turns the toggle OFF, wipe the mirrored value so they
+  // get a blank input and must fill in their own WhatsApp number.
+  const handleToggle = () => {
+    setSameWhatsApp((prev) => {
+      if (prev) {
+        // Switching from ON → OFF: clear the synced value
+        setValue("guest_whatsapp", "", { shouldValidate: false });
+      }
+      return !prev;
+    });
+  };
+
   const totalKobo = priceKobo + (deliveryType === "delivery" ? deliveryFeeKobo : 0);
 
   const onSubmit = async (data: OrderFormData) => {
     setIsLoading(true);
     try {
-      // If "same as phone" toggled, copy phone into whatsapp
       const payload = {
         ...data,
+        // Defensive: re-apply the same-as-phone logic at submit time even
+        // though the useEffect already synced the field — belt-and-braces.
         guest_whatsapp: sameWhatsApp ? data.guest_phone : data.guest_whatsapp,
         event_id: eventId,
       };
@@ -63,10 +99,19 @@ export default function EventCheckoutForm({
       const result = await res.json();
 
       if (!res.ok) {
-        toast.error(result.error || "Failed to initiate payment");
+        // BUG FIX — result.error might be an object (e.g. {code, id, message})
+        // if the API throws a Supabase/Paystack error object.  Passing an
+        // object directly to toast.error causes React error #31 ("Objects are
+        // not valid as React children").  Always coerce to a string first.
+        const errorMessage =
+          typeof result.error === "string"
+            ? result.error
+            : result.error?.message ?? result.message ?? "Failed to initiate payment";
+        toast.error(errorMessage);
         return;
       }
 
+      // Redirect to Paystack hosted checkout
       window.location.href = result.authorization_url;
     } catch {
       toast.error("Something went wrong. Please try again.");
@@ -124,15 +169,24 @@ export default function EventCheckoutForm({
               </label>
               <button
                 type="button"
-                onClick={() => setSameWhatsApp((v) => !v)}
+                onClick={handleToggle}   // ← uses the new handler above
                 className="flex items-center gap-1.5 text-xs text-brand-green font-medium"
               >
-                <span className={`w-8 h-4 rounded-full transition-colors relative ${sameWhatsApp ? "bg-brand-green" : "bg-border"}`}>
-                  <span className={`absolute top-0.5 w-3 h-3 bg-white rounded-full shadow transition-all ${sameWhatsApp ? "left-4" : "left-0.5"}`} />
+                <span
+                  className={`w-8 h-4 rounded-full transition-colors relative ${
+                    sameWhatsApp ? "bg-brand-green" : "bg-border"
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 w-3 h-3 bg-white rounded-full shadow transition-all ${
+                      sameWhatsApp ? "left-4" : "left-0.5"
+                    }`}
+                  />
                 </span>
                 Same as phone
               </button>
             </div>
+
             {sameWhatsApp ? (
               <div className="input-base bg-surface-2 text-text-muted text-sm flex items-center gap-2">
                 <MessageSquare size={13} className="shrink-0" />
@@ -184,7 +238,11 @@ export default function EventCheckoutForm({
                   className="sr-only"
                 />
                 <span
-                  style={selectedSize === size ? { backgroundColor: accentColor, borderColor: accentColor } : {}}
+                  style={
+                    selectedSize === size
+                      ? { backgroundColor: accentColor, borderColor: accentColor }
+                      : {}
+                  }
                   className={`inline-flex px-4 py-2.5 rounded-xl text-sm font-medium border transition-all cursor-pointer ${
                     selectedSize === size
                       ? "text-white border-transparent"
@@ -196,7 +254,9 @@ export default function EventCheckoutForm({
               </label>
             ))}
           </div>
-          {errors.size && <p className="text-red-500 text-xs mt-1">{errors.size.message}</p>}
+          {errors.size && (
+            <p className="text-red-500 text-xs mt-1">{errors.size.message}</p>
+          )}
         </div>
 
         {/* ── Delivery ─────────────────────────── */}
@@ -204,11 +264,25 @@ export default function EventCheckoutForm({
           <label className="block text-sm font-medium text-text mb-2">Collection method *</label>
           <div className="grid grid-cols-2 gap-3">
             <label className="cursor-pointer">
-              <input {...register("delivery_type")} type="radio" value="pickup" className="sr-only" />
-              <div className={`p-4 rounded-xl border-2 transition-all ${
-                deliveryType === "pickup" ? "border-brand-green bg-brand-green/5" : "border-border hover:border-brand-green/30"
-              }`}>
-                <MapPin size={18} className={deliveryType === "pickup" ? "text-brand-green" : "text-text-muted"} />
+              <input
+                {...register("delivery_type")}
+                type="radio"
+                value="pickup"
+                className="sr-only"
+              />
+              <div
+                className={`p-4 rounded-xl border-2 transition-all ${
+                  deliveryType === "pickup"
+                    ? "border-brand-green bg-brand-green/5"
+                    : "border-border hover:border-brand-green/30"
+                }`}
+              >
+                <MapPin
+                  size={18}
+                  className={
+                    deliveryType === "pickup" ? "text-brand-green" : "text-text-muted"
+                  }
+                />
                 <div className="font-medium text-sm text-text mt-2">Pickup</div>
                 <div className="text-xs text-text-muted">Collect at host location</div>
               </div>
@@ -216,11 +290,25 @@ export default function EventCheckoutForm({
 
             {deliveryEnabled ? (
               <label className="cursor-pointer">
-                <input {...register("delivery_type")} type="radio" value="delivery" className="sr-only" />
-                <div className={`p-4 rounded-xl border-2 transition-all ${
-                  deliveryType === "delivery" ? "border-brand-green bg-brand-green/5" : "border-border hover:border-brand-green/30"
-                }`}>
-                  <Truck size={18} className={deliveryType === "delivery" ? "text-brand-green" : "text-text-muted"} />
+                <input
+                  {...register("delivery_type")}
+                  type="radio"
+                  value="delivery"
+                  className="sr-only"
+                />
+                <div
+                  className={`p-4 rounded-xl border-2 transition-all ${
+                    deliveryType === "delivery"
+                      ? "border-brand-green bg-brand-green/5"
+                      : "border-border hover:border-brand-green/30"
+                  }`}
+                >
+                  <Truck
+                    size={18}
+                    className={
+                      deliveryType === "delivery" ? "text-brand-green" : "text-text-muted"
+                    }
+                  />
                   <div className="font-medium text-sm text-text mt-2">Delivery</div>
                   <div className="text-xs text-text-muted">
                     {deliveryFeeKobo === 0 ? "Free" : `+${formatNaira(deliveryFeeKobo)}`}
@@ -240,7 +328,9 @@ export default function EventCheckoutForm({
         {/* Delivery address */}
         {deliveryType === "delivery" && (
           <div>
-            <label className="block text-sm font-medium text-text mb-1.5">Delivery address *</label>
+            <label className="block text-sm font-medium text-text mb-1.5">
+              Delivery address *
+            </label>
             <textarea
               {...register("delivery_address")}
               rows={3}
@@ -262,7 +352,9 @@ export default function EventCheckoutForm({
           {deliveryType === "delivery" && (
             <div className="flex justify-between text-text-muted">
               <span>Delivery fee</span>
-              <span>{deliveryFeeKobo === 0 ? "Free" : formatNaira(deliveryFeeKobo)}</span>
+              <span>
+                {deliveryFeeKobo === 0 ? "Free" : formatNaira(deliveryFeeKobo)}
+              </span>
             </div>
           )}
           <div className="flex justify-between font-bold text-base border-t border-border pt-2">
@@ -284,7 +376,9 @@ export default function EventCheckoutForm({
               Preparing checkout...
             </>
           ) : (
-            <>Pay {formatNaira(totalKobo)} securely <ArrowRight size={18} /></>
+            <>
+              Pay {formatNaira(totalKobo)} securely <ArrowRight size={18} />
+            </>
           )}
         </button>
 
