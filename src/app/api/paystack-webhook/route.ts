@@ -57,7 +57,6 @@ export async function POST(request: NextRequest) {
           console.log("[webhook] Unhandled event:", event.event);
       }
     } catch (handlerErr) {
-      // Log the crash but still return 200 so Paystack stops retrying
       console.error("[webhook] Handler crashed:", handlerErr);
     }
 
@@ -66,6 +65,18 @@ export async function POST(request: NextRequest) {
     console.error("[webhook] Fatal crash:", fatalErr);
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }
+}
+
+// Typed helper so we don't need `any`
+interface AdminClientWithAuth {
+  auth?: {
+    admin?: {
+      getUserById: (id: string) => Promise<{
+        data?: { user?: { email?: string | null } | null } | null;
+        error?: { message: string } | null;
+      }>;
+    };
+  };
 }
 
 async function handleChargeSuccess(
@@ -106,7 +117,6 @@ async function handleChargeSuccess(
       return;
     }
 
-    // Mark as paid
     const { error: updateErr } = await admin
       .from("orders")
       .update({ status: "paid", amount_paid: amountKobo })
@@ -116,7 +126,6 @@ async function handleChargeSuccess(
       console.error("[webhook] Order update error:", updateErr.message);
     }
 
-    // Fetch event
     const { data: rawEvent, error: eventErr } = await admin
       .from("events")
       .select(
@@ -138,7 +147,6 @@ async function handleChargeSuccess(
       deadline: string;
     };
 
-    // Fetch host
     const { data: host, error: hostErr } = await admin
       .from("hosts")
       .select("id, full_name, phone, subscription_tier")
@@ -149,17 +157,16 @@ async function handleChargeSuccess(
       console.error("[webhook] Host fetch error:", hostErr.message);
     }
 
-    // Safely get host email via auth admin
     let hostEmail: string | null = null;
     try {
-      const authAdmin = (admin as any).auth?.admin;
+      const authAdmin = (admin as AdminClientWithAuth).auth?.admin;
       if (authAdmin?.getUserById) {
         const { data: hostUserData, error: hostUserErr } =
           await authAdmin.getUserById(event.host_id);
         if (hostUserErr) {
           console.error("[webhook] getUserById error:", hostUserErr.message);
         } else {
-          hostEmail = hostUserData?.user?.email ?? null;
+          hostEmail = hostUserData?.data?.user?.email ?? null;
         }
       } else {
         console.warn(
@@ -176,7 +183,6 @@ async function handleChargeSuccess(
     );
     const netAmount = amountKobo - feeKobo;
 
-    // Record transactions
     const { error: txnErr } = await admin.from("transactions").insert([
       {
         order_id: order.id,
@@ -200,7 +206,6 @@ async function handleChargeSuccess(
       console.error("[webhook] Transaction insert error:", txnErr.message);
     }
 
-    // Update pending earnings
     try {
       const { error: rpcErr } = await admin.rpc("add_to_pending_earnings", {
         host_id: event.host_id,
@@ -213,7 +218,6 @@ async function handleChargeSuccess(
       console.error("[webhook] RPC crashed:", e);
     }
 
-    // Totals for host SMS
     const { data: totals } = await admin
       .from("transactions")
       .select("amount")
@@ -227,7 +231,6 @@ async function handleChargeSuccess(
     );
     const amountNaira = koboToNaira(amountKobo);
 
-    // ── GUEST SMS / WhatsApp (order link) ──
     const guestPhone = order.guest_whatsapp || order.guest_phone || null;
     if (guestPhone) {
       notifyGuestOrderLink({
@@ -243,7 +246,6 @@ async function handleChargeSuccess(
       console.log(`[webhook] No guest phone for order ${order.id}`);
     }
 
-    // ── HOST SMS ──
     if (host?.phone) {
       notifyHostNewOrder({
         hostPhone: host.phone,
@@ -254,7 +256,6 @@ async function handleChargeSuccess(
       }).catch((err) => console.error("[webhook] Host SMS failed:", err));
     }
 
-    // ── HOST EMAIL ──
     if (hostEmail) {
       emailHostNewOrder({
         to: hostEmail,
@@ -269,7 +270,6 @@ async function handleChargeSuccess(
       console.log(`[webhook] No host email for host ${event.host_id}`);
     }
 
-    // ── GUEST EMAIL (receipt + order link) ──
     const guestEmailRaw = order.guest_email || metadata.guest_email || null;
     const guestEmail: string | null =
       typeof guestEmailRaw === "string" &&
@@ -297,7 +297,7 @@ async function handleChargeSuccess(
     console.log(`[webhook] charge.success completed for order ${order.id}`);
   } catch (err) {
     console.error("[webhook] handleChargeSuccess crashed:", err);
-    throw err; // Let the outer POST catch it so we still return 200
+    throw err;
   }
 }
 
