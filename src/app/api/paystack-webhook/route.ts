@@ -51,7 +51,7 @@ async function handleChargeSuccess(
 
   const { data: order } = await admin
     .from("orders")
-    .select("id, status, event_id, guest_name, guest_phone, guest_whatsapp, size, delivery_type")
+    .select("id, status, event_id, guest_name, guest_phone, guest_whatsapp, guest_email, size, delivery_type")
     .eq("paystack_reference", reference)
     .single();
 
@@ -134,9 +134,16 @@ async function handleChargeSuccess(
     }).catch(console.error);
   }
 
-  // Email: guest order confirmation (uses email from Paystack metadata)
-  const guestEmail = metadata.guest_email;
-  if (guestEmail && guestEmail.includes("@") && !guestEmail.includes("@orders.asolink.ng")) {
+ const guestEmail: string | null =
+    // Primary: DB record (most reliable)
+    (order.guest_email && order.guest_email.includes("@") && !order.guest_email.includes("@orders.asolink.ng"))
+      ? order.guest_email
+      // Fallback: Paystack metadata (in case of schema migration timing)
+      : (metadata.guest_email && metadata.guest_email.includes("@") && !metadata.guest_email.includes("@orders.asolink.ng"))
+        ? metadata.guest_email
+        : null;
+ 
+  if (guestEmail) {
     emailGuestOrderConfirmed({
       to: guestEmail,
       guestName: order.guest_name,
@@ -144,10 +151,13 @@ async function handleChargeSuccess(
       size: order.size,
       amountNaira,
       orderId: order.id,
-      pickupAddress: event.pickup_address as string,
-      deadline: event.deadline as string,
+      pickupAddress: event.pickup_address,
+      deadline: event.deadline,
       deliveryType: order.delivery_type,
-    }).catch(console.error);
+    }).catch((err) => console.error("[webhook] Guest email failed:", err));
+  } else {
+    // Guest didn't provide an email — this is expected and fine.
+    console.log(`[webhook] No guest email for order ${order.id} — skipping email receipt`);
   }
 }
 
