@@ -4,6 +4,11 @@
 // SECURITY: All Paystack API calls use the SECRET key and must
 // only run on the server (Route Handlers / Edge Functions).
 // The public key is only used to initialise the browser widget.
+//
+// ENV VARS REQUIRED:
+//   PAYSTACK_SECRET_KEY  — your Paystack secret key (sk_live_... or sk_test_...)
+//                          Used for both API calls AND webhook HMAC verification.
+//                          Paystack signs webhooks with this same key.
 // ============================================================
 
 import crypto from "crypto";
@@ -43,8 +48,8 @@ async function paystackFetch<T>(
 
 // ── Types ─────────────────────────────────────────────────
 export interface InitializePaymentParams {
-  email: string; // Required by Paystack (use a guest placeholder if no email)
-  amount: number; // In KOBO
+  email: string;
+  amount: number; // kobo
   reference: string;
   metadata: {
     event_id: string;
@@ -83,27 +88,30 @@ export interface TransferParams {
 
 // ── Webhook Signature Verification ───────────────────────
 /**
- * Verifies that a webhook payload came from Paystack.
+ * Verifies a webhook payload came from Paystack.
  * MUST be called before trusting any webhook data.
+ *
+ * Paystack signs webhooks using HMAC-SHA512 with your SECRET key —
+ * the same key used for API calls. No separate webhook secret needed.
+ * Source: https://paystack.com/docs/payments/webhooks/#validate-event
  */
 export function verifyPaystackSignature(
   payload: string,
   signature: string
 ): boolean {
-  const secret = process.env.PAYSTACK_WEBHOOK_SECRET;
-  if (!secret) throw new Error("PAYSTACK_WEBHOOK_SECRET is not set");
+  // Single source of truth — reuses PAYSTACK_SECRET_KEY
+  const secret = getSecretKey();
 
   const expectedSignature = crypto
     .createHmac("sha512", secret)
     .update(payload)
     .digest("hex");
 
-  // Use timingSafeEqual to prevent timing attacks
+  // Constant-time comparison prevents timing attacks
   const sigBuffer = Buffer.from(signature, "hex");
   const expectedBuffer = Buffer.from(expectedSignature, "hex");
 
   if (sigBuffer.length !== expectedBuffer.length) return false;
-
   return crypto.timingSafeEqual(sigBuffer, expectedBuffer);
 }
 
@@ -152,7 +160,7 @@ export async function initiateTransfer(params: TransferParams) {
   });
 }
 
-// ── Resolve Bank Account (for verification UI) ────────────
+// ── Resolve Bank Account ──────────────────────────────────
 export async function resolveBankAccount(
   account_number: string,
   bank_code: string
@@ -173,7 +181,7 @@ export async function listBanks() {
   }>("/bank?country=nigeria&perPage=100");
 }
 
-// ── Helper: Generate unique payment reference ─────────────
+// ── Generate unique payment reference ────────────────────
 export function generatePaymentReference(): string {
   const timestamp = Date.now().toString(36);
   const random = crypto.randomBytes(4).toString("hex");
