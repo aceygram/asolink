@@ -193,66 +193,41 @@ export async function sendAdminAlert({
   return sendSMS(adminPhone, `AsoLink Alert: ${message}`, "generic");
 }
 
-// ── DEPRECATED ────────────────────────────────────────────
-// These functions are kept so existing import sites don't
-// break during migration. They will be removed in a future
-// cleanup once all callers are updated.
+
+// ── DEPRECATED ────────────────────────────────────────────────────────────────
+// These functions are kept so existing import sites don't break during migration.
+// They log a warning and return immediately. Remove in a future cleanup once all
+// callers have been updated to use email.ts equivalents.
 
 /** @deprecated Use smsGuestOrderLink */
 export const notifyGuestOrderLink = smsGuestOrderLink;
 
-/** @deprecated Host notifications now go through emailHostNewOrder */
-export async function notifyHostNewOrder(_args: {
-  hostPhone: string;
-  guestName: string;
-  amount: number;
-  size: string;
-  totalCollected: number;
-}) {
+/** @deprecated Use emailHostNewOrder */
+export async function notifyHostNewOrder() {
   console.warn("[Termii] notifyHostNewOrder is deprecated — use emailHostNewOrder");
   return { success: false, error: "deprecated" };
 }
 
-/** @deprecated Host payout notifications now go through emailHostPayoutSent */
-export async function notifyHostPayoutSent(_args: {
-  phone: string;
-  amount: number;
-  bankName: string;
-  reference: string;
-  balance: number;
-}) {
+/** @deprecated Use emailHostPayoutSent */
+export async function notifyHostPayoutSent() {
   console.warn("[Termii] notifyHostPayoutSent is deprecated — use emailHostPayoutSent");
   return { success: false, error: "deprecated" };
 }
 
-/** @deprecated Event created notifications now go through emailHostEventCreated */
-export async function notifyHostEventCreated(_args: {
-  phone: string;
-  hostName: string;
-  eventTitle: string;
-  shareUrl: string;
-}) {
+/** @deprecated Use emailHostEventCreated */
+export async function notifyHostEventCreated() {
   console.warn("[Termii] notifyHostEventCreated is deprecated — use emailHostEventCreated");
   return { success: false, error: "deprecated" };
 }
 
-/** @deprecated Guest payment confirmed SMS replaced by emailGuestOrderConfirmed */
-export async function notifyGuestPaymentConfirmed(_args: {
-  phone: string;
-  name: string;
-  amount: number;
-  eventTitle: string;
-  size: string;
-  orderId: string;
-  deadline: string;
-  pickupAddress: string;
-}) {
+/** @deprecated Use emailGuestOrderConfirmed */
+export async function notifyGuestPaymentConfirmed() {
   console.warn("[Termii] notifyGuestPaymentConfirmed is deprecated — use emailGuestOrderConfirmed");
   return { success: false, error: "deprecated" };
 }
 
-/** @deprecated OTP delivery now goes through emailGuestReceiptOTP */
-export async function sendOTP(_args: { phone: string; otp: string }) {
-  console.warn("[Termii] sendOTP is deprecated — use emailGuestReceiptOTP for receipt confirmation OTP");
+/** @deprecated Use emailGuestReceiptOTP */
+export async function sendOTP() {
+  console.warn("[Termii] sendOTP is deprecated — use emailGuestReceiptOTP");
   return { success: false, error: "deprecated" };
 }
