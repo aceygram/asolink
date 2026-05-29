@@ -10,7 +10,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase-server";
-import { notifyGuestDeadlineReminder } from "@/lib/termii";
+import { smsGuestDeadlineReminder } from "@/lib/termii";
 
 export const dynamic = "force-dynamic";
 
@@ -80,7 +80,7 @@ export async function GET(request: NextRequest) {
     // Use Promise.allSettled so one failure doesn't stop the rest
     const results = await Promise.allSettled(
       pendingOrders.map((order) =>
-        notifyGuestDeadlineReminder({
+        smsGuestDeadlineReminder({
           phone: order.guest_phone,
           eventTitle: event.title,
           slotsLeft,
