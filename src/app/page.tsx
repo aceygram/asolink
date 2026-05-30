@@ -78,6 +78,7 @@ const NAV_LINKS = [
   { href: "#how-it-works", label: "How it Works" },
   { href: "#pricing",      label: "Pricing" },
   { href: "#testimonials", label: "Testimonials" },
+  { href: "/find-order",   label: "Find my order" },
 ];
 
 function Navbar() {

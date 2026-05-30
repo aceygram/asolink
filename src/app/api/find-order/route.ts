@@ -1,32 +1,34 @@
+// ============================================================
 // POST /api/find-order
-// Public. Guest enters their phone number and receives
-// an SMS with links to all their orders. No account needed.
+// Public. Guest enters email → we send an OTP to that address.
+// If no orders found we still return success (prevents enumeration).
+//
+// Security:
+//  - Rate limited: 3 requests per IP per 10 min
+//  - OTP hashed (sha256) before storage — raw code never persisted
+//  - Always returns { success: true } — caller can't tell if email exists
+//  - OTP expires in 10 minutes
+// ============================================================
 
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase-server";
 import { rateLimit, getClientIP } from "@/lib/rate-limit";
+import { emailGuestFindOrderOTP } from "@/lib/email";
+import crypto from "crypto";
 import { z } from "zod";
 
 const schema = z.object({
-  phone: z.string().trim().regex(
-    /^(\+?234|0)(7[0-9]|8[0-1]|9[0-1])[0-9]{8}$/,
-    "Enter a valid Nigerian phone number"
-  ),
+  email: z.string().email("Enter a valid email address").toLowerCase(),
 });
-
-function normalisePhone(phone: string): string {
-  const d = phone.replace(/\D/g, "");
-  if (d.startsWith("234")) return d;
-  if (d.startsWith("0")) return "234" + d.slice(1);
-  return d;
-}
 
 export async function POST(request: NextRequest) {
   const ip = getClientIP(request);
-  // Strict rate limit — 3 lookups per phone per 10 minutes
   const { allowed } = rateLimit(`find-order:${ip}`, 3, 10 * 60 * 1000);
   if (!allowed) {
-    return NextResponse.json({ error: "Too many attempts. Try again in 10 minutes." }, { status: 429 });
+    return NextResponse.json(
+      { error: "Too many attempts. Try again in 10 minutes." },
+      { status: 429 }
+    );
   }
 
   let body: unknown;
@@ -35,48 +37,71 @@ export async function POST(request: NextRequest) {
 
   const result = schema.safeParse(body);
   if (!result.success) {
-    return NextResponse.json({ error: result.error.issues[0]?.message ?? "Validation failed" }, { status: 422 });
+    return NextResponse.json(
+      { error: result.error.issues[0]?.message ?? "Validation failed" },
+      { status: 422 }
+    );
   }
 
-  const { phone } = result.data;
+  const { email } = result.data;
   const admin = createAdminClient();
 
-  // Look up paid orders by phone (check both guest_phone and guest_whatsapp)
+  // ── Look up paid orders by guest_email ────────────────────
+  // Exclude placeholder emails generated when no email was provided
   const { data: orders } = await admin
     .from("orders")
-    .select("id, guest_name, status, created_at, amount_paid, event_id")
-    .or(`guest_phone.eq.${normalisePhone(phone)},guest_phone.eq.0${normalisePhone(phone).slice(3)},guest_whatsapp.eq.${normalisePhone(phone)}`)
+    .select("id")
+    .eq("guest_email", email)
+    .not("guest_email", "like", "%@orders.asolink.ng")
     .in("status", ["paid", "confirmed", "dispatched", "delivered", "disputed"])
-    .order("created_at", { ascending: false })
-    .limit(10);
+    .limit(1); // just need to know if any exist
 
-  // Always return success to prevent phone enumeration
-  // (don't reveal whether phone has orders or not)
+  // Always respond success — never reveal whether email has orders
   if (!orders || orders.length === 0) {
-    // Still return "sent" — attacker can't know if phone exists in system
-    return NextResponse.json({ success: true, count: 0 });
+    console.log(`[find-order] No orders for email (hash: ${crypto.createHash("sha256").update(email).digest("hex").slice(0, 8)})`);
+    return NextResponse.json({ success: true });
   }
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
+  // ── Generate & store OTP ──────────────────────────────────
+  const otp = String(crypto.randomInt(100000, 999999));
+  const otpHash = crypto.createHash("sha256").update(otp).digest("hex");
+  const emailHash = crypto.createHash("sha256").update(email).digest("hex");
 
-  // Build SMS with order links
-  const orderLines = orders
-    .slice(0, 5) // max 5 links per SMS
-    .map((o) => `#${o.id.slice(0, 8).toUpperCase()}: ${appUrl}/order/${o.id}`)
-    .join("\n");
+  // Get count for the email (for a friendlier OTP message)
+  const { count: orderCount } = await admin
+    .from("orders")
+    .select("id", { count: "exact", head: true })
+    .eq("guest_email", email)
+    .not("guest_email", "like", "%@orders.asolink.ng")
+    .in("status", ["paid", "confirmed", "dispatched", "delivered", "disputed"]);
 
-  const message =
-    `Hi ${orders[0].guest_name.split(" ")[0]}! Your AsoLink orders:\n\n` +
-    orderLines +
-    (orders.length > 5 ? `\n\n...and ${orders.length - 5} more.` : "");
+  const { error: insertError } = await admin.from("otps").insert({
+    // Reuse the otps table — store email_hash in phone_hash column
+    // (both are just identity hashes; no order_id needed for find-order flow)
+    phone_hash: emailHash,
+    otp_hash: otpHash,
+    order_id: null,           // null = find-order OTP, not receipt OTP
+    expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+  });
 
-  // Send via Termii
-  const normalised = normalisePhone(phone);
-  await fetch(`${appUrl}/api/internal/notify`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-internal-key": process.env.CRON_SECRET ?? "" },
-    body: JSON.stringify({ phone: normalised, message }),
-  }).catch(console.error);
+  if (insertError) {
+    console.error("[find-order] OTP insert error:", insertError.message);
+    // Still return success — don't leak DB errors
+    return NextResponse.json({ success: true });
+  }
 
-  return NextResponse.json({ success: true, count: orders.length });
+  // ── Email OTP — awaited before response ───────────────────
+  try {
+    await emailGuestFindOrderOTP({
+      to: email,
+      otp,
+      orderCount: orderCount ?? undefined,
+    });
+  } catch (err) {
+    console.error("[find-order] Email failed:", err);
+    // Invalidate the OTP so it can't be guessed if email didn't arrive
+    await admin.from("otps").update({ used: true }).eq("otp_hash", otpHash);
+  }
+
+  return NextResponse.json({ success: true });
 }

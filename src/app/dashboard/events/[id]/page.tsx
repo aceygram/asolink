@@ -58,7 +58,7 @@ export default async function EventDetailPage({
     ["pending"].includes(o.status)
   );
   const totalCollected = paidOrders.reduce((sum, o) => sum + o.amount_paid, 0);
-  const deliveryCount = paidOrders.filter((o) => o.delivery_type === "delivery").length;
+  const deliveryCount = typedOrders.filter((o) => ["dispatched", "delivered"].includes(o.status)).length;
 
   const sizeCounts: Record<string, number> = {};
   paidOrders.forEach((o) => {
@@ -132,7 +132,7 @@ export default async function EventDetailPage({
             { icon: TrendingUp, label: "Collected", value: formatNaira(totalCollected), color: "text-green-600 bg-green-50" },
             { icon: Users, label: "Paid orders", value: String(paidOrders.length), color: "text-blue-600 bg-blue-50" },
             { icon: Package, label: "Pending payment", value: String(unpaidOrders.length), color: "text-amber-600 bg-amber-50" },
-            { icon: Truck, label: "Deliveries", value: String(deliveryCount), color: "text-purple-600 bg-purple-50" },
+            { icon: Truck, label: "Dispatched", value: String(deliveryCount), color: "text-purple-600 bg-purple-50" },
           ].map(({ icon: Icon, label, value, color }) => (
             <div key={label} className="card p-4">
               <div className={`w-8 h-8 rounded-xl ${color} flex items-center justify-center mb-3`}>

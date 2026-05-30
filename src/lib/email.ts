@@ -467,6 +467,37 @@ export async function emailGuestDispatched({
   });
 }
 
+// ── Guest: Find-Order OTP ─────────────────────────────────
+// Sent when a guest enters their email on /find-order.
+// They enter this OTP to prove ownership, then see all their orders.
+// Uses the same hashed-OTP pattern as receipt confirmation.
+export async function emailGuestFindOrderOTP({
+  to,
+  otp,
+  orderCount,
+}: {
+  to: string;
+  otp: string;
+  orderCount?: number;
+}) {
+  const countText = orderCount
+    ? `We found <strong>${orderCount} order${orderCount === 1 ? "" : "s"}</strong> linked to this email.`
+    : "Enter the code below to view your orders.";
+
+  return sendEmail({
+    to,
+    subject: "Your AsoLink order lookup code",
+    html: wrap(`
+      <h2>Find your orders 🔍</h2>
+      <p>${countText}</p>
+      <p>Enter this code on the AsoLink page to view your order history:</p>
+      <div class="otp-box">${otp}</div>
+      <div class="warning">⚠️ This code is valid for <strong>10 minutes</strong>. Do not share it with anyone.</div>
+      <p style="font-size:13px;color:#6B6560;margin-top:16px">If you didn't request this, you can safely ignore this email.</p>
+    `),
+  });
+}
+
 // ── Host: Funds Released (guest confirmed receipt) ────────
 // Sent after guest enters the OTP and confirms delivery.
 // At this point pending_earnings → total_earnings (withdrawable).
