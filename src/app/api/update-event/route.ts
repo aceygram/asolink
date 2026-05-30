@@ -35,6 +35,18 @@ interface AdminClientWithAuth {
   };
 }
 
+async function getHostEmail(
+  admin: ReturnType<typeof createAdminClient>,
+  userId: string
+): Promise<string | null> {
+  try {
+    const authAdmin = (admin as AdminClientWithAuth).auth?.admin;
+    if (!authAdmin?.getUserById) return null;
+    const { data } = await authAdmin.getUserById(userId);
+    return data?.user?.email ?? null;
+  } catch { return null; }
+}
+
 export async function PUT(request: NextRequest) {
   try {
     const supabase = await createServerComponentClient();
@@ -68,14 +80,7 @@ export async function PUT(request: NextRequest) {
     if (!event) return NextResponse.json({ error: "Event not found" }, { status: 404 });
     if (event.host_id !== user.id) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-    // ── Helper: get host auth email ────────────────────────
-    async function getHostEmail(): Promise<string | null> {
-      try {
-        const authAdmin = (admin as AdminClientWithAuth).auth?.admin;
-        const { data } = await authAdmin!.getUserById(user!.id);
-        return data?.user?.email ?? null;
-      } catch { return null; }
-    }
+
 
     // Fetch host name for email
     const { data: host } = await admin
@@ -92,7 +97,7 @@ export async function PUT(request: NextRequest) {
 
       // Await email — don't fire and forget in serverless
       try {
-        const hostEmail = await getHostEmail();
+        const hostEmail = await getHostEmail(admin, user.id);
         if (hostEmail) {
           await emailHostEventStatusChanged({
             to: hostEmail,
@@ -120,7 +125,7 @@ export async function PUT(request: NextRequest) {
       await admin.from("events").update({ status: "active" }).eq("id", event_id);
 
       try {
-        const hostEmail = await getHostEmail();
+        const hostEmail = await getHostEmail(admin, user.id);
         if (hostEmail) {
           await emailHostEventStatusChanged({
             to: hostEmail,
