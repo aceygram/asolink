@@ -73,7 +73,7 @@ export async function PUT(request: NextRequest) {
     // Fetch event — include title and slug for the status-change email
     const { data: event } = await admin
       .from("events")
-      .select("id, host_id, status, title, slug")
+      .select("id, host_id, status, title, slug, deadline")
       .eq("id", event_id)
       .single();
 
@@ -116,13 +116,25 @@ export async function PUT(request: NextRequest) {
 
     // ── Reopen ─────────────────────────────────────────────
     if (action === "reopen") {
-      if (!fields.deadline || new Date(fields.deadline) < new Date()) {
+      // Use the provided deadline if given, otherwise fall back to the
+      // event's existing deadline already stored in the DB.
+      // Only reject if BOTH are absent or in the past.
+      const deadlineToUse = fields.deadline
+        ? new Date(fields.deadline)
+        : new Date((event as unknown as { deadline?: string }).deadline ?? "");
+
+      if (!deadlineToUse || isNaN(deadlineToUse.getTime()) || deadlineToUse < new Date()) {
         return NextResponse.json(
-          { error: "Cannot reopen — provide a future deadline" },
+          { error: "The event deadline has passed. Please set a new deadline before reopening." },
           { status: 400 }
         );
       }
-      await admin.from("events").update({ status: "active" }).eq("id", event_id);
+
+      const reopenUpdate: Record<string, unknown> = { status: "active" };
+      // If a new deadline was explicitly provided, update it too
+      if (fields.deadline) reopenUpdate.deadline = deadlineToUse.toISOString();
+
+      await admin.from("events").update(reopenUpdate).eq("id", event_id);
 
       try {
         const hostEmail = await getHostEmail(admin, user.id);
