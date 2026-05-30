@@ -1,8 +1,12 @@
+// ============================================================
 // PUT /api/update-event
-// Auth required (host). Update or close an event.
+// Auth required (host). Update, close, or reopen an event.
+// Emails host on close and reopen actions.
+// ============================================================
 
 import { NextRequest, NextResponse } from "next/server";
 import { createServerComponentClient, createAdminClient } from "@/lib/supabase-server";
+import { emailHostEventStatusChanged } from "@/lib/email";
 import { z } from "zod";
 import { nairaToKobo } from "@/utils/formatters";
 
@@ -20,11 +24,24 @@ const schema = z.object({
   total_slots: z.number().int().min(1).max(10000).nullable().optional(),
 });
 
+interface AdminClientWithAuth {
+  auth?: {
+    admin?: {
+      getUserById: (id: string) => Promise<{
+        data?: { user?: { email?: string | null } | null } | null;
+        error?: { message: string } | null;
+      }>;
+    };
+  };
+}
+
 export async function PUT(request: NextRequest) {
   try {
     const supabase = await createServerComponentClient();
     const { data: { user }, error: authError } = await supabase.auth.getUser();
-    if (authError || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (authError || !user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
 
     let body: unknown;
     try { body = await request.json(); }
@@ -32,33 +49,95 @@ export async function PUT(request: NextRequest) {
 
     const result = schema.safeParse(body);
     if (!result.success) {
-      return NextResponse.json({ error: "Validation failed", details: result.error.flatten() }, { status: 422 });
+      return NextResponse.json(
+        { error: "Validation failed", details: result.error.flatten() },
+        { status: 422 }
+      );
     }
 
     const { event_id, action, ...fields } = result.data;
     const admin = createAdminClient();
 
-    // Verify host owns this event
+    // Fetch event — include title and slug for the status-change email
     const { data: event } = await admin
-      .from("events").select("id, host_id, status").eq("id", event_id).single();
+      .from("events")
+      .select("id, host_id, status, title, slug")
+      .eq("id", event_id)
+      .single();
 
     if (!event) return NextResponse.json({ error: "Event not found" }, { status: 404 });
     if (event.host_id !== user.id) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
+    // ── Helper: get host auth email ────────────────────────
+    async function getHostEmail(): Promise<string | null> {
+      try {
+        const authAdmin = (admin as AdminClientWithAuth).auth?.admin;
+        const { data } = await authAdmin!.getUserById(user!.id);
+        return data?.user?.email ?? null;
+      } catch { return null; }
+    }
+
+    // Fetch host name for email
+    const { data: host } = await admin
+      .from("hosts")
+      .select("full_name")
+      .eq("id", user.id)
+      .single();
+
+    const shareUrl = `${process.env.NEXT_PUBLIC_APP_URL}/e/${event.slug}`;
+
+    // ── Close ──────────────────────────────────────────────
     if (action === "close") {
       await admin.from("events").update({ status: "closed" }).eq("id", event_id);
+
+      // Await email — don't fire and forget in serverless
+      try {
+        const hostEmail = await getHostEmail();
+        if (hostEmail) {
+          await emailHostEventStatusChanged({
+            to: hostEmail,
+            hostName: host?.full_name ?? "Host",
+            eventTitle: event.title,
+            newStatus: "closed",
+            shareUrl,
+          });
+        }
+      } catch (err) {
+        console.error("[update-event] Close email failed:", err);
+      }
+
       return NextResponse.json({ success: true, status: "closed" });
     }
 
+    // ── Reopen ─────────────────────────────────────────────
     if (action === "reopen") {
-      if (new Date(fields.deadline ?? "") < new Date()) {
-        return NextResponse.json({ error: "Cannot reopen — deadline has passed" }, { status: 400 });
+      if (!fields.deadline || new Date(fields.deadline) < new Date()) {
+        return NextResponse.json(
+          { error: "Cannot reopen — provide a future deadline" },
+          { status: 400 }
+        );
       }
       await admin.from("events").update({ status: "active" }).eq("id", event_id);
+
+      try {
+        const hostEmail = await getHostEmail();
+        if (hostEmail) {
+          await emailHostEventStatusChanged({
+            to: hostEmail,
+            hostName: host?.full_name ?? "Host",
+            eventTitle: event.title,
+            newStatus: "active",
+            shareUrl,
+          });
+        }
+      } catch (err) {
+        console.error("[update-event] Reopen email failed:", err);
+      }
+
       return NextResponse.json({ success: true, status: "active" });
     }
 
-    // Build update payload from provided fields only
+    // ── Update fields ──────────────────────────────────────
     const updates: Record<string, unknown> = {};
     if (fields.title !== undefined) updates.title = fields.title;
     if (fields.description !== undefined) updates.description = fields.description;

@@ -2,18 +2,15 @@
 // POST /api/mark-dispatched
 // Host marks an order as dispatched (fabric sent to guest).
 // Records dispatched_at which starts the 14-day auto-release clock.
-// Does NOT credit earnings — that happens when:
-//   a) Guest confirms receipt (OTP flow), OR
-//   b) 14 days after dispatched_at (auto-release cron)
 // ============================================================
 
 import { NextRequest, NextResponse } from "next/server";
 import { createServerComponentClient, createAdminClient } from "@/lib/supabase-server";
+import { emailGuestDispatched } from "@/lib/email";
 import { z } from "zod";
 
 const schema = z.object({
   order_id: z.string().uuid(),
-  // Optional tracking info (waybill number, courier name, etc.)
   tracking_info: z.string().max(200).optional(),
 });
 
@@ -36,10 +33,9 @@ export async function POST(request: NextRequest) {
   const { order_id, tracking_info } = result.data;
   const admin = createAdminClient();
 
-  // ── Fetch order + guest email ──────────────────────────────
   const { data: order } = await admin
     .from("orders")
-    .select("id, status, guest_name, guest_phone, guest_email, size, event_id, delivery_type")
+    .select("id, status, guest_name, guest_email, size, event_id, delivery_type")
     .eq("id", order_id)
     .single();
 
@@ -47,7 +43,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Order not found" }, { status: 404 });
   }
 
-  // ── Fetch event + verify caller is the host ────────────────
   const { data: event } = await admin
     .from("events")
     .select("id, host_id, title")
@@ -65,13 +60,9 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // ── Update order ───────────────────────────────────────────
   const { error: updateError } = await admin
     .from("orders")
-    .update({
-      status: "dispatched",
-      dispatched_at: new Date().toISOString(),
-    })
+    .update({ status: "dispatched", dispatched_at: new Date().toISOString() })
     .eq("id", order_id);
 
   if (updateError) {
@@ -79,32 +70,32 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Failed to update order" }, { status: 500 });
   }
 
-  // ── Notify guest by email ──────────────────────────────────
-  // Email is the primary channel. The old implementation sent a raw
-  // SMS via api/internal/notify — replaced with emailGuestDispatched.
-  // Guest can then click the order link and trigger the OTP receipt flow.
+  // ── Email guest — awaited before response ──────────────────
+  // Must be awaited (not fire-and-forget) — Vercel serverless freezes
+  // the function the instant NextResponse is returned, killing any
+  // in-flight TLS connection to api.resend.com (causes ECONNRESET).
   const hasEmail =
     typeof order.guest_email === "string" &&
     order.guest_email.includes("@") &&
     !order.guest_email.includes("@orders.asolink.ng");
 
   if (hasEmail) {
-    const { emailGuestDispatched } = await import("@/lib/email");
-    emailGuestDispatched({
-      to: order.guest_email!,
-      guestName: order.guest_name,
-      eventTitle: event.title,
-      size: order.size,
-      orderId: order_id,
-      deliveryType: order.delivery_type,
-      trackingInfo: tracking_info,
-    }).catch((err) => console.error("[mark-dispatched] Guest email failed:", err));
+    try {
+      await emailGuestDispatched({
+        to: order.guest_email!,
+        guestName: order.guest_name,
+        eventTitle: event.title,
+        size: order.size,
+        orderId: order_id,
+        deliveryType: order.delivery_type,
+        trackingInfo: tracking_info,
+      });
+    } catch (err) {
+      // Log but never block the response — DB is already updated
+      console.error("[mark-dispatched] Guest email failed:", err);
+    }
   } else {
-    // Guest has no email — the 14-day auto-release will handle escrow.
-    // Log so admin can follow up if needed.
-    console.log(
-      `[mark-dispatched] Order ${order_id} has no guest email — dispatched notification skipped`
-    );
+    console.log(`[mark-dispatched] No guest email for order ${order_id} — notification skipped`);
   }
 
   return NextResponse.json({ success: true });

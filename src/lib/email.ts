@@ -309,6 +309,43 @@ export async function emailHostEventCreated({
   });
 }
 
+// ── Host: Event Status Changed (closed / reopened) ───────
+// Sent when host closes or reopens their event from the dashboard.
+export async function emailHostEventStatusChanged({
+  to,
+  hostName,
+  eventTitle,
+  newStatus,
+  shareUrl,
+}: {
+  to: string;
+  hostName: string;
+  eventTitle: string;
+  newStatus: "closed" | "active";
+  shareUrl: string;
+}) {
+  const isClosed = newStatus === "closed";
+
+  return sendEmail({
+    to,
+    subject: isClosed
+      ? `Event closed — ${eventTitle}`
+      : `Event reopened — ${eventTitle} is live again 🎉`,
+    html: wrap(`
+      <h2>${isClosed ? "Event closed" : "Event is live again! 🎉"}</h2>
+      <p>Hi <strong>${hostName}</strong>, your event <strong>${eventTitle}</strong> has been
+      ${isClosed ? "closed and is no longer accepting orders." : "reopened and is now accepting orders again."}</p>
+      ${isClosed
+        ? `<p>Existing paid orders are unaffected. You can reopen the event from your dashboard if needed.</p>
+           <a href="${process.env.NEXT_PUBLIC_APP_URL ?? ""}/dashboard" class="btn-outline">Go to dashboard →</a>`
+        : `<p>Share the link below with your guests.</p>
+           <div style="background:#F3F2EE;border-radius:12px;padding:16px;font-family:monospace;font-size:13px;word-break:break-all;margin:16px 0">${shareUrl}</div>
+           <a href="${shareUrl}" class="btn">View event page →</a>`
+      }
+    `),
+  });
+}
+
 // ── Admin: New KYC Pending ────────────────────────────────
 export async function emailAdminNewKYC({
   hostName,

@@ -1,15 +1,16 @@
 // ============================================================
 // POST /api/confirm-receipt
-// Guest verifies their OTP to confirm they received their fabric.
+// Guest verifies OTP to confirm fabric received.
 // On success:
-//   1. OTP marked as used
-//   2. Order status → "delivered"
-//   3. Escrow released: pending_earnings → total_earnings (host)
-//   4. Host notified by email that funds are now withdrawable
+//   1. OTP marked used
+//   2. Order → "delivered"
+//   3. Escrow released: pending_earnings → total_earnings
+//   4. Host emailed (awaited before response)
 // ============================================================
 
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase-server";
+import { emailHostFundsReleased } from "@/lib/email";
 import { z } from "zod";
 import crypto from "crypto";
 import { rateLimit, getClientIP } from "@/lib/rate-limit";
@@ -20,7 +21,6 @@ const schema = z.object({
   otp: z.string().length(6),
 });
 
-// Typed helper — same pattern as webhook
 interface AdminClientWithAuth {
   auth?: {
     admin?: {
@@ -35,8 +35,6 @@ interface AdminClientWithAuth {
 export async function POST(request: NextRequest) {
   try {
     const ip = getClientIP(request);
-
-    // ── Rate limit: 10 attempts per IP per hour ────────────
     const { allowed } = rateLimit(`confirm-receipt:${ip}`, 10, 60 * 60 * 1000);
     if (!allowed) {
       return NextResponse.json({ error: "Too many attempts" }, { status: 429 });
@@ -54,10 +52,10 @@ export async function POST(request: NextRequest) {
     const { order_id, otp } = result.data;
     const admin = createAdminClient();
 
-    // ── Fetch latest unused OTP for this order ─────────────
+    // ── Fetch latest unused OTP ────────────────────────────
     const { data: otpRecord } = await admin
       .from("otps")
-      .select("id, otp_hash, expires_at, used, order_id")
+      .select("id, otp_hash, expires_at, used")
       .eq("order_id", order_id)
       .eq("used", false)
       .order("created_at", { ascending: false })
@@ -75,8 +73,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // ── Constant-time OTP comparison ───────────────────────
-    // Prevents timing attacks that could reveal valid hashes.
+    // ── Constant-time comparison ───────────────────────────
     const inputHash = crypto.createHash("sha256").update(otp).digest("hex");
     const validHash = Buffer.from(otpRecord.otp_hash, "hex");
     const inputHashBuf = Buffer.from(inputHash, "hex");
@@ -92,7 +89,6 @@ export async function POST(request: NextRequest) {
     await admin.from("otps").update({ used: true }).eq("id", otpRecord.id);
 
     // ── Update order → delivered ───────────────────────────
-    // .eq("status", "dispatched") guards against double-confirmation
     const { data: order, error: orderUpdateError } = await admin
       .from("orders")
       .update({ status: "delivered", received_at: new Date().toISOString() })
@@ -118,8 +114,7 @@ export async function POST(request: NextRequest) {
 
     if (!event) {
       console.error("[confirm-receipt] Event not found for order:", order_id);
-      // Don't fail the response — delivery is confirmed, escrow release
-      // can be handled manually if needed.
+      // Delivery confirmed — return success even if email can't send
       return NextResponse.json({ success: true });
     }
 
@@ -130,21 +125,15 @@ export async function POST(request: NextRequest) {
       .single();
 
     // ── Release escrow ─────────────────────────────────────
-    // Moves net amount from pending_earnings → total_earnings (withdrawable).
-    // The RPC knows the net amount from pending — we pass amount_paid so
-    // it can locate the correct escrow record.
     const { error: rpcError } = await admin.rpc("release_pending_to_earnings", {
       host_id: event.host_id,
       amount: order.amount_paid,
     });
+    if (rpcError) console.error("[confirm-receipt] RPC error:", rpcError.message);
 
-    if (rpcError) {
-      console.error("[confirm-receipt] RPC error:", rpcError.message);
-      // Still return success — order is confirmed. Admin can fix escrow manually.
-    }
-
-    // ── Notify host by email ───────────────────────────────
-    // Fetch the host's auth email (lives in Supabase Auth, not hosts table)
+    // ── Email host — awaited before response ───────────────
+    // Must be awaited — same reason as mark-dispatched.
+    // Fire-and-forget .catch() gets killed by Vercel before TLS completes.
     try {
       const authAdmin = (admin as AdminClientWithAuth).auth?.admin;
       if (authAdmin?.getUserById) {
@@ -152,41 +141,34 @@ export async function POST(request: NextRequest) {
         const hostEmail = hostUserData?.user?.email ?? null;
 
         if (hostEmail) {
-          // Compute new withdrawable balance (current + just-released net)
-          // total_earnings is updated by the RPC; re-fetch for accuracy
+          // Re-fetch updated balance after RPC ran
           const { data: updatedHost } = await admin
             .from("hosts")
             .select("total_earnings")
             .eq("id", event.host_id)
             .single();
 
-          const newWithdrawable = koboToNaira(updatedHost?.total_earnings ?? 0);
-          const amountNaira = koboToNaira(order.amount_paid);
-
-          const { emailHostFundsReleased } = await import("@/lib/email");
-          emailHostFundsReleased({
+          await emailHostFundsReleased({
             to: hostEmail,
             hostName: host?.full_name ?? "Host",
             guestName: order.guest_name,
             eventTitle: event.title,
-            amountNaira,
-            newWithdrawableNaira: newWithdrawable,
-          }).catch((err) =>
-            console.error("[confirm-receipt] Host email failed:", err)
-          );
+            amountNaira: koboToNaira(order.amount_paid),
+            newWithdrawableNaira: koboToNaira(updatedHost?.total_earnings ?? 0),
+          });
         } else {
           console.log(`[confirm-receipt] No host email for host ${event.host_id}`);
         }
       }
     } catch (emailErr) {
-      // Never let email failure block the confirmation response
-      console.error("[confirm-receipt] Email lookup crashed:", emailErr);
+      // Never block a confirmed delivery over a notification failure
+      console.error("[confirm-receipt] Host email failed:", emailErr);
     }
 
-    console.log(`[confirm-receipt] Order ${order_id} confirmed delivered`);
+    console.log(`[confirm-receipt] Order ${order_id} delivered, host notified`);
     return NextResponse.json({ success: true });
   } catch (err) {
-    console.error("[confirm-receipt] Error:", err);
+    console.error("[confirm-receipt] Unexpected error:", err);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
