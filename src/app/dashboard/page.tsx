@@ -130,25 +130,26 @@ export default async function DashboardPage() {
           </div>
         )}
 
+
+        {/* Header */}
+        <div className="flex items-center justify-between mb-6">
+          <div>
+            <h1 className="font-display text-2xl font-bold text-text">
+              Hey {host.full_name.split(" ")[0]}, welcome back!
+            </h1>
+            <p className="text-text-muted text-sm mt-0.5">Here&apos;s what&apos;s happening with your events</p>
+          </div>
+          <Link href="/create-event" className="btn-primary flex items-center gap-2 whitespace-nowrap text-sm">
+            <Plus size={16} /> New Event
+          </Link>
+        </div>
+
         {/* Onboarding checklist — hides when complete */}
         <OnboardingChecklist
           verificationStatus={host.verification_status}
           hasEvents={events.length > 0}
           hasOrders={paidOrders.length > 0}
         />
-
-        {/* Header */}
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h1 className="font-display text-2xl font-bold text-text">
-              Hey {host.full_name.split(" ")[0]} 👋
-            </h1>
-            <p className="text-text-muted text-sm mt-0.5">Here&apos;s what&apos;s happening with your events</p>
-          </div>
-          <Link href="/create-event" className="btn-primary flex items-center gap-2 text-sm">
-            <Plus size={16} /> New Event
-          </Link>
-        </div>
 
         {/* Stats */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">

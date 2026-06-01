@@ -45,7 +45,7 @@ export default function DashboardLayout({
       <header className="sticky top-0 z-40 bg-white border-b border-border">
         <div className="max-w-6xl mx-auto px-4 h-14 flex items-center gap-3">
           {/* Logo */}
-          <Logo href="/dashboard" size="md" />
+          <Logo href="/" size="md" />
 
           {/* Desktop nav links */}
           <nav className="hidden md:flex items-center gap-1 ml-4 flex-1">
