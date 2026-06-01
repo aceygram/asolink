@@ -86,13 +86,13 @@ export async function GET(request: NextRequest) {
   // ── Pre-fetch host subscription tiers in one query ─────────
   // Needed to calculate the correct net amount per order.
   // Group orders by event first to get host IDs, then fetch all tiers.
-  const eventIds = [...new Set(allToRelease.map((o) => o.event_id))];
+  const eventIds = Array.from(new Set(allToRelease.map((o) => o.event_id)));
   const { data: events } = await admin
     .from("events")
     .select("id, host_id")
     .in("id", eventIds);
 
-  const hostIds = [...new Set((events ?? []).map((e) => e.host_id))];
+  const hostIds = Array.from(new Set((events ?? []).map((e) => e.host_id)));
   const { data: hosts } = await admin
     .from("hosts")
     .select("id, subscription_tier")
