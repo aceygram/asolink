@@ -7,19 +7,22 @@
 // Rule A — 14 days after dispatch, no guest confirmation:
 //   Status = dispatched AND dispatched_at <= 14 days ago
 //   → Guest likely received fabric but didn't tap confirm
-//   → Release escrow to host balance
+//   → Release NET escrow to host balance
 //
 // Rule B — 21 days after event deadline, order never dispatched:
 //   Status = paid/confirmed AND event.deadline <= 21 days ago
-//   → Host had 3 weeks to send the fabric
-//   → Release escrow to host (they fulfilled their obligation)
-//   → If host NEVER dispatched, guest can still dispute via admin
+//   → Release NET escrow to host balance
 //
 // Rule C — Disputed orders are NEVER auto-released (admin must resolve)
+//
+// ESCROW NOTE: funds enter escrow as NET (gross minus fee).
+// The RPC must receive the same NET amount — passing gross would
+// credit the fee amount twice into total_earnings.
 // ============================================================
 
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase-server";
+import { calculatePlatformFee } from "@/lib/paystack";
 import { sendAdminAlert } from "@/lib/termii";
 
 export const dynamic = "force-dynamic";
@@ -44,17 +47,17 @@ export async function GET(request: NextRequest) {
     .is("received_at", null);
 
   // ── Rule B: Never dispatched, 21 days after event deadline ──
-  // Use a longer window (21 days after deadline) so hosts have time
   const twentyOneDaysAgo = new Date(now.getTime() - 21 * 24 * 60 * 60 * 1000).toISOString();
 
-  // Fetch events whose deadline was 21+ days ago
   const { data: oldEvents } = await admin
     .from("events")
     .select("id, host_id, deadline")
     .lte("deadline", twentyOneDaysAgo)
     .in("status", ["active", "closed", "completed"]);
 
-  let neverDispatchedOrders: Array<{ id: string; amount_paid: number; event_id: string; guest_name: string }> = [];
+  let neverDispatchedOrders: Array<{
+    id: string; amount_paid: number; event_id: string; guest_name: string;
+  }> = [];
 
   if (oldEvents && oldEvents.length > 0) {
     const oldEventIds = oldEvents.map((e) => e.id);
@@ -62,8 +65,8 @@ export async function GET(request: NextRequest) {
       .from("orders")
       .select("id, amount_paid, event_id, guest_name")
       .in("event_id", oldEventIds)
-      .in("status", ["paid", "confirmed"])  // never dispatched
-      .is("dispatched_at", null);           // confirmed: never dispatched
+      .in("status", ["paid", "confirmed"])
+      .is("dispatched_at", null);
     neverDispatchedOrders = stuckOrders ?? [];
   }
 
@@ -80,20 +83,37 @@ export async function GET(request: NextRequest) {
     });
   }
 
+  // ── Pre-fetch host subscription tiers in one query ─────────
+  // Needed to calculate the correct net amount per order.
+  // Group orders by event first to get host IDs, then fetch all tiers.
+  const eventIds = [...new Set(allToRelease.map((o) => o.event_id))];
+  const { data: events } = await admin
+    .from("events")
+    .select("id, host_id")
+    .in("id", eventIds);
+
+  const hostIds = [...new Set((events ?? []).map((e) => e.host_id))];
+  const { data: hosts } = await admin
+    .from("hosts")
+    .select("id, subscription_tier")
+    .in("id", hostIds);
+
+  // Build lookup maps
+  const eventHostMap = new Map((events ?? []).map((e) => [e.id, e.host_id]));
+  const hostTierMap = new Map(
+    (hosts ?? []).map((h) => [h.id, h.subscription_tier as "free" | "premium" | "pro"])
+  );
+
   let released = 0;
   let failed = 0;
 
   for (const order of allToRelease) {
     try {
-      // Mark as delivered
       const { error: updateError } = await admin
         .from("orders")
-        .update({
-          status: "delivered",
-          received_at: now.toISOString(),
-        })
+        .update({ status: "delivered", received_at: now.toISOString() })
         .eq("id", order.id)
-        .in("status", ["dispatched", "paid", "confirmed"]); // idempotency
+        .in("status", ["dispatched", "paid", "confirmed"]); // idempotency guard
 
       if (updateError) {
         console.error(`[auto-release] Failed to update order ${order.id}:`, updateError.message);
@@ -101,26 +121,37 @@ export async function GET(request: NextRequest) {
         continue;
       }
 
-      // Get host ID from event
-      const { data: event } = await admin
-        .from("events").select("host_id").eq("id", order.event_id).single();
-
-      if (!event) {
-        console.error(`[auto-release] Event not found for order ${order.id}`);
+      const hostId = eventHostMap.get(order.event_id);
+      if (!hostId) {
+        console.error(`[auto-release] No host found for event ${order.event_id}`);
         failed++;
         continue;
       }
 
-      // Release from escrow (pending_earnings) → withdrawable (total_earnings)
-      await admin.rpc("release_pending_to_earnings", {
-        host_id: event.host_id,
-        amount: order.amount_paid,
+      // ── Calculate net amount ─────────────────────────────
+      // Fee was deducted when funds entered pending_earnings in the webhook.
+      // Release the same NET amount so total_earnings receives exactly
+      // what was put into escrow — no more, no less.
+      const tier = hostTierMap.get(hostId) ?? "free";
+      const feeKobo = calculatePlatformFee(order.amount_paid, tier);
+      const netAmountKobo = order.amount_paid - feeKobo;
+
+      const { error: rpcError } = await admin.rpc("release_pending_to_earnings", {
+        host_id: hostId,
+        amount: netAmountKobo,   // ← net, not gross
       });
+
+      if (rpcError) {
+        console.error(`[auto-release] RPC error for order ${order.id}:`, rpcError.message);
+        failed++;
+        continue;
+      }
 
       released++;
       console.log(
         `[auto-release] Rule ${order.rule}: Released order ${order.id} ` +
-        `(${order.guest_name}) — ₦${(order.amount_paid / 100).toLocaleString()}`
+        `(${order.guest_name}) | Gross: ₦${(order.amount_paid / 100).toLocaleString()} | ` +
+        `Fee: ₦${(feeKobo / 100).toLocaleString()} | Net: ₦${(netAmountKobo / 100).toLocaleString()}`
       );
     } catch (err) {
       console.error(`[auto-release] Unexpected error for order ${order.id}:`, err);
@@ -128,10 +159,9 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  // Alert admin of summary
   if (released > 0) {
     sendAdminAlert({
-      message: `Auto-release: ${released} orders released (${failed} failed). Rule A: ${(dispatchedOrders ?? []).length}, Rule B: ${neverDispatchedOrders.length}.`,
+      message: `Auto-release: ${released} released, ${failed} failed. Rule A: ${(dispatchedOrders ?? []).length}, Rule B: ${neverDispatchedOrders.length}.`,
     }).catch(console.error);
   }
 

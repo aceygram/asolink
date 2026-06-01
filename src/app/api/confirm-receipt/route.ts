@@ -4,13 +4,14 @@
 // On success:
 //   1. OTP marked used
 //   2. Order → "delivered"
-//   3. Escrow released: pending_earnings → total_earnings
+//   3. Escrow released: pending_earnings → total_earnings (NET amount)
 //   4. Host emailed (awaited before response)
 // ============================================================
 
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase-server";
 import { emailHostFundsReleased } from "@/lib/email";
+import { calculatePlatformFee } from "@/lib/paystack";
 import { z } from "zod";
 import crypto from "crypto";
 import { rateLimit, getClientIP } from "@/lib/rate-limit";
@@ -105,7 +106,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // ── Fetch event + host ─────────────────────────────────
+    // ── Fetch event ────────────────────────────────────────
     const { data: event } = await admin
       .from("events")
       .select("host_id, title")
@@ -114,26 +115,34 @@ export async function POST(request: NextRequest) {
 
     if (!event) {
       console.error("[confirm-receipt] Event not found for order:", order_id);
-      // Delivery confirmed — return success even if email can't send
       return NextResponse.json({ success: true });
     }
 
+    // ── Fetch host (need subscription_tier for fee calc) ───
     const { data: host } = await admin
       .from("hosts")
-      .select("full_name, total_earnings")
+      .select("full_name, total_earnings, subscription_tier")
       .eq("id", event.host_id)
       .single();
 
-    // ── Release escrow ─────────────────────────────────────
+    // ── Calculate net amount (same formula used at payment time) ──
+    // The fee was deducted when funds entered escrow via add_to_pending_earnings.
+    // We MUST release the same net amount — passing gross would add the fee
+    // back into total_earnings, giving the host more than they're owed.
+    const feeKobo = calculatePlatformFee(
+      order.amount_paid,
+      (host?.subscription_tier as "free" | "premium" | "pro") ?? "free"
+    );
+    const netAmountKobo = order.amount_paid - feeKobo;
+
+    // ── Release escrow: pending_earnings → total_earnings ─────
     const { error: rpcError } = await admin.rpc("release_pending_to_earnings", {
       host_id: event.host_id,
-      amount: order.amount_paid,
+      amount: netAmountKobo,   // ← net, not gross
     });
     if (rpcError) console.error("[confirm-receipt] RPC error:", rpcError.message);
 
     // ── Email host — awaited before response ───────────────
-    // Must be awaited — same reason as mark-dispatched.
-    // Fire-and-forget .catch() gets killed by Vercel before TLS completes.
     try {
       const authAdmin = (admin as AdminClientWithAuth).auth?.admin;
       if (authAdmin?.getUserById) {
@@ -141,7 +150,6 @@ export async function POST(request: NextRequest) {
         const hostEmail = hostUserData?.user?.email ?? null;
 
         if (hostEmail) {
-          // Re-fetch updated balance after RPC ran
           const { data: updatedHost } = await admin
             .from("hosts")
             .select("total_earnings")
@@ -153,7 +161,8 @@ export async function POST(request: NextRequest) {
             hostName: host?.full_name ?? "Host",
             guestName: order.guest_name,
             eventTitle: event.title,
-            amountNaira: koboToNaira(order.amount_paid),
+            // Show host the net amount that was released (what they actually receive)
+            amountNaira: koboToNaira(netAmountKobo),
             newWithdrawableNaira: koboToNaira(updatedHost?.total_earnings ?? 0),
           });
         } else {
@@ -161,11 +170,15 @@ export async function POST(request: NextRequest) {
         }
       }
     } catch (emailErr) {
-      // Never block a confirmed delivery over a notification failure
       console.error("[confirm-receipt] Host email failed:", emailErr);
     }
 
-    console.log(`[confirm-receipt] Order ${order_id} delivered, host notified`);
+    console.log(
+      `[confirm-receipt] Order ${order_id} delivered. ` +
+      `Gross: ₦${koboToNaira(order.amount_paid).toLocaleString()} | ` +
+      `Fee: ₦${koboToNaira(feeKobo).toLocaleString()} | ` +
+      `Net released: ₦${koboToNaira(netAmountKobo).toLocaleString()}`
+    );
     return NextResponse.json({ success: true });
   } catch (err) {
     console.error("[confirm-receipt] Unexpected error:", err);
