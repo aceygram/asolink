@@ -49,21 +49,32 @@ export default async function ProfilePage() {
   // Prefer saved bank_name, fallback to lookup
   const bankName = host.bank_name || BANK_NAMES[host.bank_code] || `Bank (${host.bank_code})`;
   const vConfig = {
-    verified: { icon: CheckCircle, label: "Verified", color: "text-green-600 bg-green-50 border-green-200" },
-    pending: { icon: Clock, label: "Pending Verification", color: "text-amber-600 bg-amber-50 border-amber-200" },
-    rejected: { icon: XCircle, label: "Verification Failed", color: "text-red-600 bg-red-50 border-red-200" },
+    verified:  { icon: CheckCircle, label: "Verified",            color: "text-green-600 bg-green-50 border-green-200" },
+    pending:   { icon: Clock,        label: "Under Review",        color: "text-amber-600 bg-amber-50 border-amber-200" },
+    rejected:  { icon: XCircle,      label: "Verification Failed", color: "text-red-600 bg-red-50 border-red-200" },
+    // null = never submitted — treat as "not verified yet"
+    unverified:{ icon: Shield,       label: "Not Verified",        color: "text-gray-500 bg-gray-100 border-gray-200" },
   };
-  const vs = vConfig[host.verification_status as keyof typeof vConfig];
 
+  // verification_status is null for hosts who haven't submitted KYC yet
+  const vsKey = (host.verification_status ?? "unverified") as keyof typeof vConfig;
+  const vs = vConfig[vsKey] ?? vConfig.unverified;
   return (
     <div className="min-h-screen bg-surface">
       <nav className="sticky top-0 z-40 bg-white border-b border-border">
         <div className="max-w-2xl mx-auto px-4 h-14 flex items-center gap-3">
           <Link href="/dashboard" className="text-text-muted hover:text-text"><ArrowLeft size={20} /></Link>
           <h1 className="font-semibold text-text flex-1">My Profile</h1>
-          {host.verification_status === "rejected" && (
-            <Link href="/dashboard/verify" className="text-sm text-red-600 border border-red-200 px-3 py-1.5 rounded-xl hover:bg-red-50">
-              Update details
+          {(host.verification_status === "rejected" || !host.verification_status) && (
+            <Link
+              href="/dashboard/verify"
+              className={`text-sm px-3 py-1.5 rounded-xl border transition-colors ${
+                host.verification_status === "rejected"
+                  ? "text-red-600 border-red-200 hover:bg-red-50"
+                  : "text-brand-green border-brand-green/30 hover:bg-brand-green/5"
+              }`}
+            >
+              {host.verification_status === "rejected" ? "Fix details" : "Verify identity"}
             </Link>
           )}
         </div>
@@ -130,7 +141,12 @@ export default async function ProfilePage() {
           {host.verification_status !== "verified" && (
             <Link href="/dashboard/verify"
               className="flex items-center gap-2 text-sm text-brand-green hover:underline mt-1">
-              <Shield size={13} /> Update bank details
+              <Shield size={13} />
+              {host.verification_status === "rejected"
+                ? "Update bank details →"
+                : host.verification_status === "pending"
+                ? "Verification under review"
+                : "Add bank details to withdraw →"}
             </Link>
           )}
         </div>
