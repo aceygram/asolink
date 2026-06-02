@@ -25,7 +25,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
     }
 
-    // Zod strips unknown keys, so extract fabric_image_url before parsing
     const fabricImageUrl =
       typeof rawBody.fabric_image_url === "string" ? rawBody.fabric_image_url : null;
 
@@ -45,11 +44,11 @@ export async function POST(request: NextRequest) {
       .eq("id", user.id)
       .single();
 
-    if (!host || host.verification_status !== "verified") {
-      return NextResponse.json(
-        { error: "Complete identity verification before creating events" },
-        { status: 403 }
-      );
+    // KYC is no longer required to create events.
+    // Hosts can create and share events freely.
+    // Verification is only required when requesting a payout.
+    if (!host) {
+      return NextResponse.json({ error: "Host profile not found" }, { status: 404 });
     }
 
     // Free tier: max 1 active event
@@ -67,7 +66,6 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // ── Generate unique slug ────────────────────────────────
     let slug = generateSlug(data.title);
     for (let i = 0; i < 5; i++) {
       const { data: existing } = await admin
@@ -79,7 +77,6 @@ export async function POST(request: NextRequest) {
       slug = generateSlug(data.title);
     }
 
-    // ── Insert event ────────────────────────────────────────
     const { data: newEvent, error: insertError } = await admin
       .from("events")
       .insert({
@@ -111,9 +108,6 @@ export async function POST(request: NextRequest) {
 
     const shareUrl = `${process.env.NEXT_PUBLIC_APP_URL}/e/${newEvent.slug}`;
 
-    // ── Notify host by email only ───────────────────────────
-    // Email is the primary channel. WhatsApp/SMS removed per notification
-    // strategy — termii.notifyHostEventCreated is deprecated.
     if (user.email && host.full_name) {
       const { emailHostEventCreated } = await import("@/lib/email");
       emailHostEventCreated({

@@ -62,7 +62,7 @@ export default async function ProfilePage() {
           <Link href="/dashboard" className="text-text-muted hover:text-text"><ArrowLeft size={20} /></Link>
           <h1 className="font-semibold text-text flex-1">My Profile</h1>
           {host.verification_status === "rejected" && (
-            <Link href="/onboarding" className="text-sm text-red-600 border border-red-200 px-3 py-1.5 rounded-xl hover:bg-red-50">
+            <Link href="/dashboard/verify" className="text-sm text-red-600 border border-red-200 px-3 py-1.5 rounded-xl hover:bg-red-50">
               Update details
             </Link>
           )}
@@ -128,7 +128,7 @@ export default async function ProfilePage() {
             ))}
           </dl>
           {host.verification_status !== "verified" && (
-            <Link href="/onboarding"
+            <Link href="/dashboard/verify"
               className="flex items-center gap-2 text-sm text-brand-green hover:underline mt-1">
               <Shield size={13} /> Update bank details
             </Link>

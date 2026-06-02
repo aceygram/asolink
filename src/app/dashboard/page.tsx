@@ -4,7 +4,7 @@ import { createServerComponentClient, createAdminClient } from "@/lib/supabase-s
 import { formatNaira, formatDeadlineCountdown } from "@/utils/formatters";
 import {
   Plus, TrendingUp, Users, Package, Wallet,
-  ChevronRight, AlertCircle, Clock, CheckCircle,
+  ChevronRight, AlertCircle, Clock, CheckCircle, Shield,
 } from "lucide-react";
 import type { Metadata } from "next";
 import PayoutButton from "./PayoutButton";
@@ -97,7 +97,14 @@ export default async function DashboardPage() {
   const totalCollected = paidOrders.reduce((s: number, o: OrderRow) => s + o.amount_paid, 0);
   const activeEvents = events.filter((e: EventRow) => e.status === "active").length;
   const MINIMUM_PAYOUT_KOBO = 500_000;
+
+  // Payout just needs sufficient balance — KYC check enforced in /api/request-payout
   const canPayout = host.total_earnings >= MINIMUM_PAYOUT_KOBO && host.verification_status === "verified";
+
+  // Show KYC nudge when host has earnings but hasn't started verification
+  const needsKYCForPayout =
+    host.total_earnings > 0 &&
+    !["verified", "pending"].includes(host.verification_status ?? "");
 
   return (
     <DashboardLayout
@@ -107,6 +114,7 @@ export default async function DashboardPage() {
       verificationStatus={host.verification_status}
     >
       <div className="max-w-6xl mx-auto px-4 py-6">
+
         {/* Rejected banner */}
         {host.verification_status === "rejected" && (
           <div className="mb-5 flex items-start gap-3 bg-red-50 border border-red-200 rounded-2xl p-4">
@@ -115,21 +123,26 @@ export default async function DashboardPage() {
               <div className="font-medium text-red-800 text-sm">Verification failed</div>
               <div className="text-sm text-red-700 mt-0.5">
                 We couldn&apos;t verify your details.{" "}
-                <Link href="/onboarding" className="underline font-medium">Update your information</Link>
+                <Link href="/dashboard/verify" className="underline font-medium">
+                  Update your information
+                </Link>
               </div>
             </div>
           </div>
         )}
+
+        {/* Pending banner */}
         {host.verification_status === "pending" && (
           <div className="mb-5 flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-2xl p-4">
             <Clock size={18} className="text-amber-500 mt-0.5 shrink-0" />
             <div>
               <div className="font-medium text-amber-800 text-sm">Verification in progress</div>
-              <div className="text-sm text-amber-700 mt-0.5">Payouts will be enabled once approved (usually within 24h).</div>
+              <div className="text-sm text-amber-700 mt-0.5">
+                Payouts will be enabled once approved (usually within 24h).
+              </div>
             </div>
           </div>
         )}
-
 
         {/* Header */}
         <div className="flex items-center justify-between mb-6">
@@ -137,14 +150,16 @@ export default async function DashboardPage() {
             <h1 className="font-display text-2xl font-bold text-text">
               Hey {host.full_name.split(" ")[0]}, welcome back!
             </h1>
-            <p className="text-text-muted text-sm mt-0.5">Here&apos;s what&apos;s happening with your events</p>
+            <p className="text-text-muted text-sm mt-0.5">
+              Here&apos;s what&apos;s happening with your events
+            </p>
           </div>
           <Link href="/create-event" className="btn-primary flex items-center gap-2 whitespace-nowrap text-sm">
             <Plus size={16} /> New Event
           </Link>
         </div>
 
-        {/* Onboarding checklist — hides when complete */}
+        {/* Onboarding checklist — dismissible, hides when complete */}
         <OnboardingChecklist
           verificationStatus={host.verification_status}
           hasEvents={events.length > 0}
@@ -154,21 +169,49 @@ export default async function DashboardPage() {
         {/* Stats */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
           <StatCard icon={TrendingUp} label="Total collected" value={formatNaira(totalCollected)} color="text-green-600 bg-green-50" />
-          <StatCard icon={Wallet} label="Available balance" value={formatNaira(host.total_earnings)}
+          <StatCard
+            icon={Wallet}
+            label="Available balance"
+            value={formatNaira(host.total_earnings)}
             sub={
               (host.pending_earnings ?? 0) > 0
                 ? `+ ${formatNaira(host.pending_earnings ?? 0)} in escrow`
-                : host.total_earnings < MINIMUM_PAYOUT_KOBO
+                : host.total_earnings < MINIMUM_PAYOUT_KOBO && host.total_earnings > 0
                 ? `Min payout: ${formatNaira(MINIMUM_PAYOUT_KOBO)}`
-                : "Ready to withdraw"
+                : host.total_earnings >= MINIMUM_PAYOUT_KOBO
+                ? "Ready to withdraw"
+                : undefined
             }
-            color="text-brand-green bg-brand-green/10" />
+            color="text-brand-green bg-brand-green/10"
+          />
           <StatCard icon={Package} label="Active events" value={String(activeEvents)} color="text-purple-600 bg-purple-50" />
           <StatCard icon={Users} label="Paid orders" value={String(paidOrders.length)}
             sub={`${allOrders.length} total`} color="text-blue-600 bg-blue-50" />
         </div>
 
-        {/* Payout CTA */}
+        {/* KYC nudge — host has earnings but hasn't verified */}
+        {needsKYCForPayout && (
+          <div className="card p-5 mb-6 flex items-center justify-between gap-4 border-amber-200 bg-amber-50">
+            <div className="min-w-0">
+              <div className="font-medium text-amber-800 text-sm flex items-center gap-2">
+                <Shield size={15} className="shrink-0" />
+                Verify your identity to withdraw
+              </div>
+              <div className="text-xs text-amber-700 mt-0.5">
+                You have {formatNaira(host.total_earnings)} ready.
+                Add your BVN and bank account to unlock withdrawals.
+              </div>
+            </div>
+            <Link
+              href="/dashboard/verify"
+              className="shrink-0 text-sm font-semibold text-white bg-amber-500 hover:bg-amber-600 px-4 py-2.5 rounded-xl transition-colors whitespace-nowrap"
+            >
+              Verify now
+            </Link>
+          </div>
+        )}
+
+        {/* Payout CTA — only shown when verified + sufficient balance */}
         {canPayout && (
           <div className="card p-5 mb-6 flex items-center justify-between gap-4 border-brand-green/30 bg-brand-green/5">
             <div>
@@ -192,9 +235,13 @@ export default async function DashboardPage() {
           </div>
           {events.length === 0 ? (
             <div className="py-14 text-center px-6">
-              <div className="w-16 h-16 bg-surface-2 rounded-2xl flex items-center justify-center mx-auto mb-4"><Package size={28} className="text-text-muted" /></div>
+              <div className="w-16 h-16 bg-surface-2 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                <Package size={28} className="text-text-muted" />
+              </div>
               <h3 className="font-semibold text-text mb-2">No events yet</h3>
-              <p className="text-sm text-text-muted mb-4">Create your first event to start collecting payments.</p>
+              <p className="text-sm text-text-muted mb-4">
+                Create your first event to start collecting payments.
+              </p>
               <Link href="/create-event" className="btn-primary inline-flex items-center gap-2 text-sm">
                 <Plus size={15} /> Create event
               </Link>
