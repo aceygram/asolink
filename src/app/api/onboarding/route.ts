@@ -8,7 +8,7 @@ import { z } from "zod";
 // ── Two schemas for two call sites ───────────────────────
 //
 // profileOnlySchema — called from /onboarding (new user signup)
-//   Saves name + phone, sets verification_status = "unverified"
+//   Saves name + phone only, verification_status left null until KYC
 //   No BVN or bank required.
 //
 // fullKycSchema — called from /dashboard/verify (host wants to withdraw)
@@ -59,26 +59,24 @@ export async function POST(request: NextRequest) {
 
       const { full_name, phone } = result.data;
 
-      // Upsert profile — on conflict (existing host) update name + phone only.
-      // verification_status defaults to "unverified" on INSERT.
-      // On UPDATE we use a raw query to avoid overwriting an existing
-      // "pending" or "verified" status from a previous KYC submission.
-      const { data: existingHost } = await admin
-        .from("hosts")
-        .select("id, verification_status")
-        .eq("id", user.id)
-        .maybeSingle();
+      // Two-step approach so we never touch verification_status:
+      //   1. Insert the row if it doesn't exist yet (new signup)
+      //   2. Update name + phone only — never overwrite verification_status
+      //      which is set later via the KYC flow at /dashboard/verify
+      //
+      // We avoid setting verification_status here entirely because the DB
+      // enum only allows: pending | verified | rejected — there is no
+      // "null" initial state, and we don't want to set "pending" until the
+      // host has actually submitted their BVN and bank details.
 
-      const { error: upsertError } = await admin.from("hosts").upsert(
-        {
-          id: user.id,
-          full_name,
-          phone,
-          // Preserve existing verification_status if host already submitted KYC
-          verification_status: existingHost?.verification_status ?? "unverified",
-        },
-        { onConflict: "id" }
-      );
+      // Step 1: insert new host row (ignore if already exists)
+      await admin.from("hosts").insert({ id: user.id, full_name, phone }).select().maybeSingle();
+
+      // Step 2: always update name + phone (handles both new and returning hosts)
+      const { error: upsertError } = await admin
+        .from("hosts")
+        .update({ full_name, phone })
+        .eq("id", user.id);
 
       if (upsertError) {
         console.error("[onboarding] Profile upsert error:", upsertError.message);
