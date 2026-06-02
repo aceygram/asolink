@@ -101,10 +101,14 @@ export default async function DashboardPage() {
   // Payout just needs sufficient balance — KYC check enforced in /api/request-payout
   const canPayout = host.total_earnings >= MINIMUM_PAYOUT_KOBO && host.verification_status === "verified";
 
-  // Show KYC nudge when host has earnings but hasn't started verification
+  // Show KYC nudge when host has earnings but hasn't verified or submitted for review.
+  // null  = never submitted — show nudge
+  // "pending" = submitted, awaiting admin — show amber banner above instead, not nudge
+  // "verified" = done — show payout button
+  // "rejected" = show red banner above — nudge not needed (fix details CTA is there)
   const needsKYCForPayout =
     host.total_earnings > 0 &&
-    !["verified", "pending"].includes(host.verification_status ?? "");
+    (host.verification_status === null || host.verification_status === undefined);
 
   return (
     <DashboardLayout
@@ -131,14 +135,14 @@ export default async function DashboardPage() {
           </div>
         )}
 
-        {/* Pending banner */}
+        {/* Pending banner — only shown when host has actually submitted KYC */}
         {host.verification_status === "pending" && (
           <div className="mb-5 flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-2xl p-4">
             <Clock size={18} className="text-amber-500 mt-0.5 shrink-0" />
             <div>
-              <div className="font-medium text-amber-800 text-sm">Verification in progress</div>
+              <div className="font-medium text-amber-800 text-sm">Identity verification under review</div>
               <div className="text-sm text-amber-700 mt-0.5">
-                Payouts will be enabled once approved (usually within 24h).
+                Your BVN and bank details have been submitted. We&apos;ll email you once approved (usually within 24h).
               </div>
             </div>
           </div>

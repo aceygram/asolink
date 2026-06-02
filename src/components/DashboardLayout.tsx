@@ -12,7 +12,7 @@ interface Props {
   hostName: string;
   hostInitial: string;
   avatarUrl?: string | null;
-  verificationStatus: string;
+  verificationStatus: string | null;
 }
 
 const NAV_ITEMS = [
@@ -65,15 +65,22 @@ export default function DashboardLayout({
           {/* Right side: verification badge + avatar */}
           <div className="flex items-center gap-2 ml-auto">
             {verificationStatus === "pending" && (
-              <Link href="/onboarding"
+              <Link href="/dashboard/verify"
                 className="hidden sm:flex items-center gap-1.5 text-xs bg-amber-50 text-amber-700 border border-amber-200 px-2.5 py-1.5 rounded-xl hover:bg-amber-100 transition-colors">
-                ⏳ Pending verification
+                ⏳ Under review
               </Link>
             )}
             {verificationStatus === "rejected" && (
-              <Link href="/onboarding"
+              <Link href="/dashboard/verify"
                 className="hidden sm:flex items-center gap-1.5 text-xs bg-red-50 text-red-600 border border-red-200 px-2.5 py-1.5 rounded-xl hover:bg-red-100 transition-colors">
-                ⚠️ Fix verification
+                Fix verification
+              </Link>
+            )}
+            {/* null = never submitted — show a soft nudge, not a warning */}
+            {!verificationStatus && (
+              <Link href="/dashboard/verify"
+                className="hidden sm:flex items-center gap-1.5 text-xs bg-surface-2 text-text-muted border border-border px-2.5 py-1.5 rounded-xl hover:bg-surface hover:text-text transition-colors">
+                Verify to withdraw
               </Link>
             )}
 
