@@ -9,7 +9,7 @@ import toast from "react-hot-toast";
 import { useSessionTimeout } from "@/hooks/useSessionTimeout";
 import { useSignOut } from "@/hooks/useSignOut";
 
-const { signOut, isLoading } = useSignOut();
+
 
 interface Props {
   children: React.ReactNode;
@@ -33,13 +33,7 @@ export default function DashboardLayout({
   const pathname = usePathname();
   const router = useRouter();
 
-  const handleLogout = async () => {
-    const supabase = createClient();
-    await supabase.auth.signOut();
-    toast.success("Logged out");
-    router.push("/");
-    router.refresh();
-  };
+  const { signOut, isLoading } = useSignOut();
 
   const isActive = (href: string, exact: boolean) =>
     exact ? pathname === href : pathname.startsWith(href);
