@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { LayoutDashboard, Plus, User, LogOut, BarChart2 } from "lucide-react";
 import { createClient } from "@/lib/supabase";
 import toast from "react-hot-toast";
+import { useSessionTimeout } from "@/hooks/useSessionTimeout";
 
 interface Props {
   children: React.ReactNode;
@@ -25,6 +26,7 @@ const NAV_ITEMS = [
 export default function DashboardLayout({
   children, hostName, hostInitial, avatarUrl, verificationStatus,
 }: Props) {
+  useSessionTimeout(); // ← this is the only addition
   const pathname = usePathname();
   const router = useRouter();
 
