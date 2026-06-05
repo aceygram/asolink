@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, Suspense } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import Logo from "@/components/Logo";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -10,17 +10,12 @@ import { Eye, EyeOff, ArrowRight } from "lucide-react";
 import toast from "react-hot-toast";
 import { createClient } from "@/lib/supabase";
 import { loginSchema, type LoginFormData } from "@/utils/validators";
-import { LAST_ACTIVE_KEY } from "@/lib/session";
+import { Suspense } from "react";
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-
-  // Security: only allow relative redirects to prevent open-redirect attacks.
-  // e.g. ?redirectTo=https://evil.com is silently dropped back to /dashboard.
-  const rawRedirect = searchParams.get("redirectTo") ?? "/dashboard";
-  const redirectTo = rawRedirect.startsWith("/") ? rawRedirect : "/dashboard";
-
+  const redirectTo = searchParams.get("redirectTo") || "/dashboard";
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -42,14 +37,10 @@ function LoginForm() {
       });
 
       if (error) {
-        // Generic message — never reveal whether the email exists (prevents enumeration)
+        // Use generic message to prevent email enumeration
         toast.error("Invalid email or password. Please try again.");
         return;
       }
-
-      // Seed the inactivity clock so useSessionTimeout (in the dashboard layout)
-      // starts counting from now, not from some stale previous value.
-      localStorage.setItem(LAST_ACTIVE_KEY, Date.now().toString());
 
       toast.success("Welcome back!");
       router.push(redirectTo);
@@ -77,9 +68,7 @@ function LoginForm() {
           <div className="card p-8">
             <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5" noValidate>
               <div>
-                <label className="block text-sm font-medium text-text mb-1.5">
-                  Email address
-                </label>
+                <label className="block text-sm font-medium text-text mb-1.5">Email address</label>
                 <input
                   {...register("email")}
                   type="email"
@@ -87,18 +76,13 @@ function LoginForm() {
                   autoComplete="email"
                   className="input-base"
                 />
-                {errors.email && (
-                  <p className="text-red-500 text-xs mt-1">{errors.email.message}</p>
-                )}
+                {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email.message}</p>}
               </div>
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="text-sm font-medium text-text">Password</label>
-                  <Link
-                    href="/forgot-password"
-                    className="text-xs text-brand-green hover:underline"
-                  >
+                  <Link href="/forgot-password" className="text-xs text-brand-green hover:underline">
                     Forgot password?
                   </Link>
                 </div>
@@ -114,14 +98,11 @@ function LoginForm() {
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-text"
-                    aria-label={showPassword ? "Hide password" : "Show password"}
                   >
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 </div>
-                {errors.password && (
-                  <p className="text-red-500 text-xs mt-1">{errors.password.message}</p>
-                )}
+                {errors.password && <p className="text-red-500 text-xs mt-1">{errors.password.message}</p>}
               </div>
 
               <button
@@ -135,9 +116,7 @@ function LoginForm() {
                     Logging in...
                   </span>
                 ) : (
-                  <>
-                    Log in <ArrowRight size={18} />
-                  </>
+                  <>Log in <ArrowRight size={18} /></>
                 )}
               </button>
             </form>
@@ -157,13 +136,7 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen bg-surface flex items-center justify-center">
-          <div className="w-8 h-8 border-2 border-brand-green/30 border-t-brand-green rounded-full animate-spin" />
-        </div>
-      }
-    >
+    <Suspense fallback={<div className="min-h-screen bg-surface flex items-center justify-center"><div className="w-8 h-8 border-2 border-brand-green/30 border-t-brand-green rounded-full animate-spin" /></div>}>
       <LoginForm />
     </Suspense>
   );

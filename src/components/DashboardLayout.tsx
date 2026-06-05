@@ -2,14 +2,10 @@
 
 import Link from "next/link";
 import Logo from "@/components/Logo";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { LayoutDashboard, Plus, User, LogOut, BarChart2 } from "lucide-react";
-// import { createClient } from "@/lib/supabase";
-// import toast from "react-hot-toast";
-import { useSessionTimeout } from "@/hooks/useSessionTimeout";
-import { useSignOut } from "@/hooks/useSignOut";
-
-
+import { createClient } from "@/lib/supabase";
+import toast from "react-hot-toast";
 
 interface Props {
   children: React.ReactNode;
@@ -29,10 +25,16 @@ const NAV_ITEMS = [
 export default function DashboardLayout({
   children, hostName, hostInitial, avatarUrl, verificationStatus,
 }: Props) {
-  useSessionTimeout(); // ← this is the only addition
   const pathname = usePathname();
+  const router = useRouter();
 
-  const { signOut, isLoading } = useSignOut();
+  const handleLogout = async () => {
+    const supabase = createClient();
+    await supabase.auth.signOut();
+    toast.success("Logged out");
+    router.push("/");
+    router.refresh();
+  };
 
   const isActive = (href: string, exact: boolean) =>
     exact ? pathname === href : pathname.startsWith(href);
@@ -94,7 +96,7 @@ export default function DashboardLayout({
             </Link>
 
             {/* Logout */}
-            <button onClick={signOut} disabled={isLoading}
+            <button onClick={handleLogout}
               className="hidden md:flex items-center gap-1.5 text-sm text-text-muted hover:text-text px-2 py-1.5 rounded-xl hover:bg-surface-2 transition-all">
               <LogOut size={15} />
             </button>
@@ -119,7 +121,7 @@ export default function DashboardLayout({
               <span className="text-[10px] font-medium">{label}</span>
             </Link>
           ))}
-          <button onClick={signOut} disabled={isLoading}
+          <button onClick={handleLogout}
             className="flex-1 flex flex-col items-center gap-1 py-3 text-text-muted">
             <LogOut size={18} />
             <span className="text-[10px] font-medium">Logout</span>
