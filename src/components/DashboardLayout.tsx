@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Logo from "@/components/Logo";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { LayoutDashboard, Plus, User, LogOut, BarChart2 } from "lucide-react";
 // import { createClient } from "@/lib/supabase";
 // import toast from "react-hot-toast";
