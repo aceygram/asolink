@@ -7,6 +7,7 @@ import { LayoutDashboard, Plus, User, LogOut, BarChart2 } from "lucide-react";
 import { createClient } from "@/lib/supabase";
 import toast from "react-hot-toast";
 import { useSessionTimeout } from "@/hooks/useSessionTimeout";
+import { useSignOut } from "@/hooks/useSignOut";
 
 interface Props {
   children: React.ReactNode;
@@ -98,7 +99,7 @@ export default function DashboardLayout({
             </Link>
 
             {/* Logout */}
-            <button onClick={handleLogout}
+            <button onClick={useSignOut().signOut}
               className="hidden md:flex items-center gap-1.5 text-sm text-text-muted hover:text-text px-2 py-1.5 rounded-xl hover:bg-surface-2 transition-all">
               <LogOut size={15} />
             </button>
