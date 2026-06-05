@@ -9,6 +9,8 @@ import toast from "react-hot-toast";
 import { useSessionTimeout } from "@/hooks/useSessionTimeout";
 import { useSignOut } from "@/hooks/useSignOut";
 
+const { signOut, isLoading } = useSignOut();
+
 interface Props {
   children: React.ReactNode;
   hostName: string;
@@ -99,7 +101,7 @@ export default function DashboardLayout({
             </Link>
 
             {/* Logout */}
-            <button onClick={useSignOut().signOut}
+            <button onClick={signOut} disabled={isLoading}
               className="hidden md:flex items-center gap-1.5 text-sm text-text-muted hover:text-text px-2 py-1.5 rounded-xl hover:bg-surface-2 transition-all">
               <LogOut size={15} />
             </button>
@@ -124,7 +126,7 @@ export default function DashboardLayout({
               <span className="text-[10px] font-medium">{label}</span>
             </Link>
           ))}
-          <button onClick={handleLogout}
+          <button onClick={signOut} disabled={isLoading}
             className="flex-1 flex flex-col items-center gap-1 py-3 text-text-muted">
             <LogOut size={18} />
             <span className="text-[10px] font-medium">Logout</span>
