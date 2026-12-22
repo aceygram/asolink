@@ -4,6 +4,8 @@ import { createTransferRecipient } from "@/lib/paystack";
 import { emailHostKYCApproved, emailHostKYCRejected } from "@/lib/email";
 import { z } from "zod";
 
+// POST /api/verify-kyc (admin only): approve or reject a pending host
+
 const schema = z.object({
   host_id: z.string().uuid(),
   action: z.enum(["verify", "reject"]),
@@ -14,7 +16,9 @@ export async function POST(request: NextRequest) {
   try {
     const supabase = await createServerComponentClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user || user.email !== process.env.ADMIN_EMAIL) {
+    // Fail closed if ADMIN_EMAIL was never set
+    const adminEmail = process.env.ADMIN_EMAIL;
+    if (!adminEmail || !user || user.email !== adminEmail) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
@@ -31,44 +35,70 @@ export async function POST(request: NextRequest) {
     // Get host + their auth user email
     const { data: host } = await admin
       .from("hosts")
-      .select("full_name, bank_code, bank_account_number, account_name")
+      .select("full_name, bank_code, bank_account_number, account_name, verification_status")
       .eq("id", host_id).single();
 
     if (!host) return NextResponse.json({ error: "Host not found" }, { status: 404 });
 
+    // Only submissions waiting for review can be decided
+    if (host.verification_status !== "pending") {
+      return NextResponse.json({ error: "This host is not awaiting review" }, { status: 409 });
+    }
+    if (!host.bank_code || !host.bank_account_number || !host.account_name) {
+      return NextResponse.json({ error: "Bank details are incomplete" }, { status: 409 });
+    }
+
     const { data: authUser } = await admin.auth.admin.getUserById(host_id);
     const hostEmail = authUser?.user?.email;
 
-    if (action === "reject") {
-      await admin.from("hosts").update({ verification_status: "rejected" }).eq("id", host_id);
-
-      // Email host about rejection
-      if (hostEmail) {
-        emailHostKYCRejected({
-          to: hostEmail, hostName: host.full_name, reason: rejection_reason,
-        }).catch(console.error);
+    let recipientCode: string | null = null;
+    if (action === "verify") {
+      const recipientRes = await createTransferRecipient({
+        name: host.account_name,
+        account_number: host.bank_account_number,
+        bank_code: host.bank_code,
+      });
+      recipientCode = recipientRes?.data?.recipient_code ?? null;
+      if (!recipientCode) {
+        return NextResponse.json({ error: "Paystack could not create the recipient" }, { status: 502 });
       }
-      return NextResponse.json({ success: true, status: "rejected" });
     }
 
-    // Create Paystack recipient
-    const recipientRes = await createTransferRecipient({
-      name: host.account_name || host.full_name,
-      account_number: host.bank_account_number,
-      bank_code: host.bank_code,
-    });
+    const status = action === "verify" ? "verified" : "rejected";
 
-    await admin.from("hosts").update({
-      verification_status: "verified",
-      paystack_recipient_code: recipientRes.data.recipient_code,
-    }).eq("id", host_id);
+    // Saves only if still pending with the same bank details we just checked
+    const { data: updated, error: updateError } = await admin
+      .from("hosts")
+      .update({ verification_status: status, paystack_recipient_code: recipientCode })
+      .eq("id", host_id)
+      .eq("verification_status", "pending")
+      .eq("bank_code", host.bank_code)
+      .eq("bank_account_number", host.bank_account_number)
+      .select("id");
 
-    // Email host about approval
+    if (updateError || !updated?.length) {
+      console.error("[verify-kyc] Update failed:", updateError?.message);
+      return NextResponse.json({ error: "Could not update host. Refresh and retry." }, { status: 409 });
+    }
+
+    // Awaited: Vercel may kill unfinished requests
     if (hostEmail) {
-      emailHostKYCApproved({ to: hostEmail, hostName: host.full_name }).catch(console.error);
+      try {
+        if (status === "verified") {
+          await emailHostKYCApproved({ to: hostEmail, hostName: host.full_name });
+        } else {
+          await emailHostKYCRejected({ to: hostEmail, hostName: host.full_name, reason: rejection_reason });
+        }
+      } catch (err) {
+        console.error("[verify-kyc] Email failed:", err instanceof Error ? err.message : "Unknown");
+      }
     }
 
-    return NextResponse.json({ success: true, status: "verified", recipient_code: recipientRes.data.recipient_code });
+    return NextResponse.json({
+      success: true,
+      status,
+      ...(recipientCode && { recipient_code: recipientCode }),
+    });
   } catch (err) {
     console.error("[verify-kyc]", err);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

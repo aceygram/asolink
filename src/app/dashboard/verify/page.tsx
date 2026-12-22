@@ -26,6 +26,7 @@ export default function VerifyPage() {
   const [showBVN, setShowBVN] = useState(false);
   const [resolvedAccountName, setResolvedAccountName] = useState("");
   const [resolving, setResolving] = useState(false);
+  const [resolveError, setResolveError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
   const {
@@ -47,27 +48,40 @@ export default function VerifyPage() {
 
   // Auto-resolve account name when 10-digit number + bank selected
   useEffect(() => {
-    if (accountNumber?.length === 10 && bankCode) {
-      setResolving(true);
-      setResolvedAccountName("");
-      fetch(`/api/resolve-account?account_number=${accountNumber}&bank_code=${bankCode}`)
-        .then((r) => r.json())
-        .then((d) => { if (d.account_name) setResolvedAccountName(d.account_name); })
-        .catch(() => {})
-        .finally(() => setResolving(false));
+    setResolvedAccountName("");
+    setResolveError("");
+    if (!/^\d{10}$/.test(accountNumber ?? "") || !bankCode) {
+      setResolving(false);
+      return;
     }
+    // Cancels the old request if the user changes the input
+    const controller = new AbortController();
+    setResolving(true);
+    fetch(
+      `/api/resolve-account?account_number=${accountNumber}&bank_code=${encodeURIComponent(bankCode)}`,
+      { signal: controller.signal }
+    )
+      .then(async (r) => {
+        const d = await r.json();
+        if (r.ok && d.account_name) setResolvedAccountName(d.account_name);
+        else setResolveError(d.error || "Could not verify this account.");
+        setResolving(false);
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setResolveError("Could not verify this account.");
+        setResolving(false);
+      });
+    return () => controller.abort();
   }, [accountNumber, bankCode]);
 
   const onSubmit = async (kycData: KYCFormData) => {
     setIsLoading(true);
     try {
-      const bankSelect = document.querySelector('select[name="bank_code"]') as HTMLSelectElement;
-      const bankName = bankSelect?.options[bankSelect.selectedIndex]?.text ?? "";
-
-      const res = await fetch("/api/onboarding", {
+      const res = await fetch("/api/kyc", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...kycData, bank_name: bankName }),
+        body: JSON.stringify(kycData),
       });
 
       const result = await res.json();
@@ -176,6 +190,9 @@ export default function VerifyPage() {
               {resolving && (
                 <p className="text-xs text-text-muted mt-1 animate-pulse">Verifying account…</p>
               )}
+              {resolveError && (
+                <p className="text-red-500 text-xs mt-1">{resolveError}</p>
+              )}
               {resolvedAccountName && (
                 <div className="flex items-center gap-2 mt-1.5 text-sm text-brand-green">
                   <CheckCircle size={14} />
@@ -186,7 +203,7 @@ export default function VerifyPage() {
 
             <button
               type="submit"
-              disabled={isLoading}
+              disabled={isLoading || resolving}
               className="btn-primary flex items-center justify-center gap-2 mt-2"
             >
               {isLoading ? (
