@@ -58,6 +58,10 @@ export const kycSchema = z.object({
     .regex(/^\d{10}$/, "Account number must be exactly 10 digits"),
 });
 
+export const SIZE_WOMEN = "Women standard (4–5 yards)";
+export const SIZE_MEN = "Men standard (4 yards)";
+export const SIZE_FREEFORM = "Freeform (enter your yards)";
+
 // ── Event creation ────────────────────────────────────────
 export const createEventSchema = z.object({
   title: z
@@ -66,17 +70,21 @@ export const createEventSchema = z.object({
     .min(3, "Event title is required")
     .max(100, "Title is too long"),
   description: z.string().max(500, "Description is too long").optional(),
+  price_type: z.enum(["fixed", "flexible"]),
+  // Fixed: the price. Flexible: optional minimum (defaults to ₦100)
   price_naira: z
     .number()
     .min(100, "Minimum price is ₦100")
-    .max(500000, "Maximum price is ₦500,000"),
+    .max(500000, "Maximum price is ₦500,000")
+    .optional(),
   deadline: z
     .string()
     .refine((d) => new Date(d) > new Date(), "Deadline must be in the future"),
   pickup_address: z.string().trim().min(5, "Enter a valid pickup address"),
   size_options: z
-    .array(z.string())
-    .min(1, "Select at least one size option"),
+    .array(z.string().refine((s) => [SIZE_WOMEN, SIZE_MEN, SIZE_FREEFORM].includes(s), "Unknown size"))
+    .min(1, "Select at least one size option")
+    .max(3, "Too many size options"),
   accent_color: z.string().regex(/^#[0-9A-Fa-f]{6}$/, "Invalid colour").optional(),
   tagline: z.string().trim().max(120, "Tagline too long").optional(),
   delivery_enabled: z.boolean(),
@@ -96,12 +104,15 @@ export const createEventSchema = z.object({
       z.number().int().min(1, "Minimum 1 slot").max(10000, "Too many slots").nullable()
     ),
 }).refine(
-  (data) => !data.delivery_enabled || (data.delivery_fee_naira !== undefined && data.delivery_fee_naira >= 0),
+  (data) => data.price_type === "flexible" || !data.delivery_enabled || data.delivery_fee_naira !== undefined,
   {
     message: "Enter a delivery fee (can be 0 for free delivery)",
     path: ["delivery_fee_naira"],
   }
-);
+).refine((data) => data.price_type === "flexible" || data.price_naira !== undefined, {
+  message: "Enter a price",
+  path: ["price_naira"],
+});
 
 // ── Order / checkout ──────────────────────────────────────
 export const orderSchema = z.object({
@@ -115,7 +126,9 @@ export const orderSchema = z.object({
   guest_email: z.string().email("Enter a valid email").optional().or(z.literal("")),
   size: z.string().min(1, "Select a size"),
   delivery_type: z.enum(["pickup", "delivery"]),
-  delivery_address: z.string().optional(),
+  delivery_address: z.string().max(300, "Address is too long").optional(),
+  size_yards: z.number().min(0.5, "Minimum 0.5 yards").max(50, "Maximum 50 yards").optional(),
+  amount_naira: z.number().max(500000, "Maximum is ₦500,000").optional(),
 }).refine(
   (data) =>
     data.delivery_type === "pickup" ||

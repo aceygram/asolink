@@ -25,8 +25,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
     }
 
+    // Only accept images from this user's own storage folder
+    const imagePrefix = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/fabric-images/${user.id}/`;
     const fabricImageUrl =
-      typeof rawBody.fabric_image_url === "string" ? rawBody.fabric_image_url : null;
+      typeof rawBody?.fabric_image_url === "string" &&
+      rawBody.fabric_image_url.startsWith(imagePrefix)
+        ? rawBody.fabric_image_url
+        : null;
 
     const result = createEventSchema.safeParse(rawBody);
     if (!result.success) {
@@ -85,9 +90,10 @@ export async function POST(request: NextRequest) {
         description: data.description ?? null,
         slug,
         fabric_image_url: fabricImageUrl,
-        price_per_unit: nairaToKobo(data.price_naira),
+        price_type: data.price_type,
+        price_per_unit: nairaToKobo(data.price_naira ?? 100),
         delivery_fee:
-          data.delivery_enabled && data.delivery_fee_naira !== undefined
+          data.price_type === "fixed" && data.delivery_enabled && data.delivery_fee_naira !== undefined
             ? nairaToKobo(data.delivery_fee_naira)
             : null,
         deadline: new Date(data.deadline).toISOString(),
@@ -110,12 +116,16 @@ export async function POST(request: NextRequest) {
 
     if (user.email && host.full_name) {
       const { emailHostEventCreated } = await import("@/lib/email");
-      emailHostEventCreated({
-        to: user.email,
-        hostName: host.full_name,
-        eventTitle: data.title,
-        shareUrl,
-      }).catch((err) => console.error("[create-event] Host email failed:", err));
+      try {
+        await emailHostEventCreated({
+          to: user.email,
+          hostName: host.full_name,
+          eventTitle: data.title,
+          shareUrl,
+        });
+      } catch (err) {
+        console.error("[create-event] Host email failed:", err);
+      }
     }
 
     return NextResponse.json({

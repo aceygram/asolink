@@ -5,7 +5,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import toast from "react-hot-toast";
 import { ArrowRight, Truck, MapPin, User, Phone, Mail, MessageSquare } from "lucide-react";
-import { orderSchema, type OrderFormData } from "@/utils/validators";
+import { orderSchema, SIZE_FREEFORM, type OrderFormData } from "@/utils/validators";
 import { formatNaira } from "@/utils/formatters";
 
 interface Props {
@@ -15,6 +15,7 @@ interface Props {
   priceKobo: number;
   deliveryFeeKobo: number;
   accentColor?: string;
+  flexible: boolean;
 }
 
 export default function EventCheckoutForm({
@@ -24,6 +25,7 @@ export default function EventCheckoutForm({
   priceKobo,
   deliveryFeeKobo,
   accentColor = "#0D6E4B",
+  flexible,
 }: Props) {
   const [isLoading, setIsLoading] = useState(false);
   const [sameWhatsApp, setSameWhatsApp] = useState(true);
@@ -33,6 +35,7 @@ export default function EventCheckoutForm({
     handleSubmit,
     watch,
     setValue,       // ← needed to sync the hidden whatsapp field
+    setError,
     formState: { errors },
   } = useForm<OrderFormData>({
     resolver: zodResolver(orderSchema),
@@ -77,9 +80,20 @@ export default function EventCheckoutForm({
     });
   };
 
-  const totalKobo = priceKobo + (deliveryType === "delivery" ? deliveryFeeKobo : 0);
+  const amountNaira = watch("amount_naira");
+  const totalKobo = flexible
+    ? Math.round((amountNaira || 0) * 100)
+    : priceKobo + (deliveryType === "delivery" ? deliveryFeeKobo : 0);
 
   const onSubmit = async (data: OrderFormData) => {
+    if (data.size === SIZE_FREEFORM && !data.size_yards) {
+      setError("size_yards", { message: "Enter the number of yards" });
+      return;
+    }
+    if (flexible && Math.round((data.amount_naira ?? 0) * 100) < priceKobo) {
+      setError("amount_naira", { message: `Enter at least ${formatNaira(priceKobo)}` });
+      return;
+    }
     setIsLoading(true);
     try {
       const payload = {
@@ -259,8 +273,42 @@ export default function EventCheckoutForm({
           )}
         </div>
 
+        {selectedSize === SIZE_FREEFORM && (
+          <div>
+            <label className="block text-sm font-medium text-text mb-1.5">Number of yards *</label>
+            <input
+              {...register("size_yards", {
+                shouldUnregister: true,
+                setValueAs: (v) => (v === "" || v === undefined ? undefined : Number(v)),
+              })}
+              type="number"
+              inputMode="decimal"
+              step="0.5"
+              placeholder="e.g. 6"
+              className="input-base"
+            />
+            {errors.size_yards && <p className="text-red-500 text-xs mt-1">{errors.size_yards.message}</p>}
+          </div>
+        )}
+
+        {flexible && (
+          <div>
+            <label className="block text-sm font-medium text-text mb-1.5">Amount to send (₦) *</label>
+            <input
+              {...register("amount_naira", {
+                setValueAs: (v) => (v === "" || v === undefined ? undefined : Number(v)),
+              })}
+              type="number"
+              inputMode="decimal"
+              placeholder={`Minimum ${formatNaira(priceKobo)}`}
+              className="input-base"
+            />
+            {errors.amount_naira && <p className="text-red-500 text-xs mt-1">{errors.amount_naira.message}</p>}
+          </div>
+        )}
+
         {/* ── Delivery ─────────────────────────── */}
-        <div>
+        {!flexible && <div>
           <label className="block text-sm font-medium text-text mb-2">Collection method *</label>
           <div className="grid grid-cols-2 gap-3">
             <label className="cursor-pointer">
@@ -323,7 +371,7 @@ export default function EventCheckoutForm({
               </div>
             )}
           </div>
-        </div>
+        </div>}
 
         {/* Delivery address */}
         {deliveryType === "delivery" && (
@@ -346,8 +394,8 @@ export default function EventCheckoutForm({
         {/* ── Order summary ────────────────────── */}
         <div className="bg-surface-2 rounded-xl p-4 space-y-2 text-sm">
           <div className="flex justify-between text-text-muted">
-            <span>Fabric price</span>
-            <span>{formatNaira(priceKobo)}</span>
+            <span>{flexible ? "Your amount" : "Fabric price"}</span>
+            <span>{formatNaira(flexible ? totalKobo : priceKobo)}</span>
           </div>
           {deliveryType === "delivery" && (
             <div className="flex justify-between text-text-muted">

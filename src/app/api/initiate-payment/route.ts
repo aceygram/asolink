@@ -5,7 +5,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase-server";
-import { orderSchema } from "@/utils/validators";
+import { orderSchema, SIZE_FREEFORM } from "@/utils/validators";
 import { initializePayment, generatePaymentReference } from "@/lib/paystack";
 import { koboToNaira } from "@/utils/formatters";
 import { rateLimit, getClientIP } from "@/lib/rate-limit";
@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
     }
 
-    const { event_id, guest_email, ...orderData } = body as { event_id: string; guest_email?: string } & Record<string, unknown>;
+    const { event_id, ...orderData } = (body ?? {}) as { event_id: string } & Record<string, unknown>;
 
     if (!event_id || typeof event_id !== "string") {
       return NextResponse.json({ error: "event_id is required" }, { status: 400 });
@@ -36,6 +36,7 @@ export async function POST(request: NextRequest) {
     }
 
     const data = result.data;
+    const guest_email = data.guest_email || undefined;
 
     // ── Rate limit: 5 payment attempts per phone per event per hour ──
     const ip = getClientIP(request);
@@ -55,7 +56,7 @@ export async function POST(request: NextRequest) {
     // ── Fetch event ───────────────────────────────────────
     const { data: event, error: eventError } = await admin
       .from("events")
-      .select("id, title, price_per_unit, delivery_fee, deadline, pickup_address, status, total_slots, slug")
+      .select("id, title, price_per_unit, delivery_fee, deadline, pickup_address, status, total_slots, slug, price_type, size_options")
       .eq("id", event_id)
       .single();
 
@@ -85,8 +86,32 @@ export async function POST(request: NextRequest) {
     }
 
     // ── Calculate total amount ────────────────────────────
-    let totalKobo = event.price_per_unit;
-    if (data.delivery_type === "delivery" && event.delivery_fee !== null) {
+    // Prices come from the database; only flexible events use the guest's amount
+    const flexible = event.price_type === "flexible";
+    const delivering = data.delivery_type === "delivery";
+
+    if (!event.size_options.includes(data.size)) {
+      return NextResponse.json({ error: "Choose a size from the list" }, { status: 422 });
+    }
+    if (data.size === SIZE_FREEFORM && !data.size_yards) {
+      return NextResponse.json({ error: "Enter the number of yards" }, { status: 422 });
+    }
+    const size = data.size === SIZE_FREEFORM ? `Freeform: ${data.size_yards} yards` : data.size;
+
+    if (delivering && (flexible || event.delivery_fee === null)) {
+      return NextResponse.json({ error: "Delivery is not available" }, { status: 422 });
+    }
+
+    let totalKobo: number = event.price_per_unit;
+    if (flexible) {
+      totalKobo = Math.round((data.amount_naira ?? 0) * 100);
+      if (totalKobo < event.price_per_unit) {
+        return NextResponse.json(
+          { error: `The minimum amount is ₦${koboToNaira(event.price_per_unit)}` },
+          { status: 422 }
+        );
+      }
+    } else if (delivering) {
       totalKobo += event.delivery_fee;
     }
 
@@ -100,12 +125,12 @@ export async function POST(request: NextRequest) {
         event_id,
         guest_name: data.guest_name,
         guest_phone: data.guest_phone,
-        guest_whatsapp: data.guest_whatsapp,
+        guest_whatsapp: data.guest_whatsapp || data.guest_phone,
         guest_email: (guest_email && guest_email.includes("@") && !guest_email.includes("@orders.asolink.ng"))
           ? guest_email : null,
-        size: data.size,
+        size,
         delivery_type: data.delivery_type,
-        delivery_address: data.delivery_address ?? null,
+        delivery_address: delivering ? data.delivery_address : null,
         amount_paid: totalKobo,
         paystack_reference: reference,
         status: "pending",
@@ -134,7 +159,7 @@ export async function POST(request: NextRequest) {
         guest_name: data.guest_name,
         guest_phone: data.guest_phone,
         guest_email: guest_email ?? "",
-        size: data.size,
+        size,
         cancel_action: `${process.env.NEXT_PUBLIC_APP_URL}/e/${event.slug}`,
       },
       callback_url: `${process.env.NEXT_PUBLIC_APP_URL}/payment/verify/${reference}`,

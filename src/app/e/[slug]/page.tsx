@@ -11,11 +11,13 @@ import { MapPin, Calendar, Clock, Package, ShieldCheck, CreditCard, MessageSquar
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const admin = createAdminClient();
-  const { data } = await admin.from("events").select("title, price_per_unit").eq("slug", slug).eq("status", "active").single();
+  const { data } = await admin.from("events").select("title, price_per_unit, price_type").eq("slug", slug).eq("status", "active").single();
   if (!data) return { title: "Event Not Found" };
   return {
     title: `${data.title} – Aso-Ebi`,
-    description: `Pay for your Aso-Ebi fabric. ${formatNaira(data.price_per_unit)} per unit.`,
+    description: data.price_type === "flexible"
+      ? "Pay for your Aso-Ebi fabric. You choose the amount."
+      : `Pay for your Aso-Ebi fabric. ${formatNaira(data.price_per_unit)} per unit.`,
   };
 }
 
@@ -23,7 +25,7 @@ async function getEvent(slug: string) {
   const admin = createAdminClient();
   const { data: event, error } = await admin
     .from("events")
-    .select("id, title, slug, description, tagline, fabric_image_url, price_per_unit, delivery_fee, deadline, pickup_address, size_options, status, total_slots, host_id, accent_color")
+    .select("id, title, slug, description, tagline, fabric_image_url, price_per_unit, delivery_fee, deadline, pickup_address, size_options, status, total_slots, host_id, accent_color, price_type")
     .eq("slug", slug)
     .eq("status", "active")
     .single();
@@ -49,6 +51,9 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   // FIX #8: only show slots when total_slots is explicitly set (not null)
   const slotsLeft = event.total_slots !== null ? event.total_slots - paidCount : null;
   const isSoldOut = slotsLeft !== null && slotsLeft <= 0;
+
+  const flexible = event.price_type === "flexible";
+  const priceLabel = flexible ? "You choose the amount" : formatNaira(event.price_per_unit);
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
   const shareUrl = `${appUrl}/e/${event.slug}`;
@@ -89,8 +94,8 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
 
           {/* Price */}
           <div className="flex items-end gap-3 flex-wrap">
-            <div className="font-display text-4xl font-bold text-brand-green">{formatNaira(event.price_per_unit)}</div>
-            <div className="text-text-muted text-sm pb-1">per unit</div>
+            <div className="font-display text-4xl font-bold text-brand-green">{priceLabel}</div>
+            <div className="text-text-muted text-sm pb-1">{flexible ? `minimum ${formatNaira(event.price_per_unit)}` : "per unit"}</div>
             {event.delivery_fee !== null && (
               <div className="text-sm text-text-muted pb-1">
                 + {event.delivery_fee === 0 ? "free delivery" : `${formatNaira(event.delivery_fee)} delivery`}
@@ -127,7 +132,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         </div>
 
         {/* Share buttons — always visible */}
-        <ShareButtons url={shareUrl} title={event.title} price={formatNaira(event.price_per_unit)} />
+        <ShareButtons url={shareUrl} title={event.title} price={priceLabel} />
 
         {/* Checkout / closed states */}
         {countdown.isPast ? (
@@ -153,6 +158,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
             deliveryEnabled={event.delivery_fee !== null}
             priceKobo={event.price_per_unit}
             deliveryFeeKobo={event.delivery_fee ?? 0}
+            flexible={flexible}
             accentColor={(event as { accent_color?: string }).accent_color ?? "#0D6E4B"}
           />
         )}

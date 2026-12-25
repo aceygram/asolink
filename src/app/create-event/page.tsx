@@ -7,78 +7,38 @@ import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import toast from "react-hot-toast";
 import {
-  ArrowLeft, X, Plus, Image as ImageIcon,
+  ArrowLeft, X, Image as ImageIcon,
   Info, ArrowRight, Calendar, MapPin, Tag,
 } from "lucide-react";
-import { createEventSchema, type CreateEventFormData } from "@/utils/validators";
+import { createEventSchema, SIZE_WOMEN, SIZE_MEN, SIZE_FREEFORM, type CreateEventFormData } from "@/utils/validators";
 import ColourPicker from "@/components/ColourPicker";
 import { formatNaira, nairaToKobo } from "@/utils/formatters";
 import { createClient } from "@/lib/supabase";
 
-const DEFAULT_SIZES = ["Free size", "S", "M", "L", "XL", "2XL", "3XL", "Custom"];
+const DEFAULT_SIZES = [SIZE_WOMEN, SIZE_MEN, SIZE_FREEFORM];
 
 // ── Size selector ─────────────────────────────────────────
-function SizeSelector({
-  value,
-  onChange,
-}: {
-  value: string[];
-  onChange: (v: string[]) => void;
-}) {
-  const [customInput, setCustomInput] = useState("");
-
-  const toggle = (size: string) => {
-    onChange(
-      value.includes(size) ? value.filter((s) => s !== size) : [...value, size]
-    );
-  };
-
-  const addCustom = () => {
-    const trimmed = customInput.trim();
-    if (trimmed && !value.includes(trimmed)) {
-      onChange([...value, trimmed]);
-      setCustomInput("");
-    }
-  };
+function SizeSelector({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
+  const toggle = (size: string) =>
+    onChange(value.includes(size) ? value.filter((s) => s !== size) : [...value, size]);
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap gap-2">
-        {DEFAULT_SIZES.map((size) => (
-          <button
-            key={size}
-            type="button"
-            onClick={() => toggle(size)}
-            className={`px-4 py-2 rounded-xl text-sm font-medium border transition-all ${
-              value.includes(size)
-                ? "bg-brand-green text-white border-brand-green"
-                : "bg-white text-text-muted border-border hover:border-brand-green/50"
-            }`}
-          >
-            {size}
-          </button>
-        ))}
-      </div>
-      <div className="flex gap-2">
-        <input
-          type="text"
-          value={customInput}
-          onChange={(e) => setCustomInput(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addCustom())}
-          placeholder="Add custom size..."
-          className="input-base flex-1 py-2 text-sm"
-        />
+    <div className="flex flex-wrap gap-2">
+      {DEFAULT_SIZES.map((size) => (
         <button
+          key={size}
           type="button"
-          onClick={addCustom}
-          className="px-3 py-2 bg-brand-green/10 text-brand-green rounded-xl hover:bg-brand-green/20 transition-colors"
+          aria-pressed={value.includes(size)}
+          onClick={() => toggle(size)}
+          className={`px-4 py-2.5 rounded-xl text-sm font-medium border transition-all ${
+            value.includes(size)
+              ? "bg-brand-green text-white border-brand-green"
+              : "bg-white text-text-muted border-border hover:border-brand-green/50"
+          }`}
         >
-          <Plus size={16} />
+          {size}
         </button>
-      </div>
-      {value.length === 0 && (
-        <p className="text-xs text-red-500">Select at least one size option</p>
-      )}
+      ))}
     </div>
   );
 }
@@ -199,6 +159,7 @@ export default function CreateEventPage() {
   } = useForm<CreateEventFormData>({
     resolver: zodResolver(createEventSchema),
     defaultValues: {
+      price_type: "fixed",
       size_options: [],
       delivery_enabled: false,
       total_slots: null,
@@ -207,6 +168,7 @@ export default function CreateEventPage() {
 
   const deliveryEnabled = watch("delivery_enabled");
   const priceNaira = watch("price_naira");
+  const flexible = watch("price_type") === "flexible";
 
   const onSubmit = async (data: CreateEventFormData) => {
     setIsSubmitting(true);
@@ -214,7 +176,7 @@ export default function CreateEventPage() {
       const res = await fetch("/api/create-event", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...data, fabric_image_url: fabricImageUrl }),
+        body: JSON.stringify({ ...data, deadline: new Date(data.deadline).toISOString(), fabric_image_url: fabricImageUrl }),
       });
 
       const result = await res.json();
@@ -315,11 +277,34 @@ export default function CreateEventPage() {
               />
             </div>
 
+            <div>
+              <span className="block text-sm font-medium text-text mb-2">Pricing</span>
+              <div className="grid grid-cols-2 gap-3">
+                {[
+                  { value: "fixed", title: "Fixed price", text: "Everyone pays the same" },
+                  { value: "flexible", title: "Freeform", text: "Guests choose the amount" },
+                ].map((o) => (
+                  <label key={o.value} className="cursor-pointer">
+                    <input {...register("price_type")} type="radio" value={o.value} className="peer sr-only" />
+                    <div className="h-full p-4 rounded-xl border-2 border-border transition-all hover:border-brand-green/30 peer-checked:border-brand-green peer-checked:bg-brand-green/5 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-green/40">
+                      <div className="font-medium text-sm text-text">{o.title}</div>
+                      <div className="text-xs text-text-muted mt-0.5">{o.text}</div>
+                    </div>
+                  </label>
+                ))}
+              </div>
+              <p className="text-xs text-text-muted mt-1">
+                {flexible
+                  ? "Guests choose how much money to send you. Delivery is not offered."
+                  : "If men and women pay different prices, create a separate event for each."}
+              </p>
+            </div>
+
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-text mb-1.5">Price per unit (₦) *</label>
+                <label className="block text-sm font-medium text-text mb-1.5">{flexible ? "Minimum amount (₦, optional)" : "Price per unit (₦) *"}</label>
                 <input
-                  {...register("price_naira", { valueAsNumber: true })}
+                  {...register("price_naira", { setValueAs: (v) => (v === "" || v === undefined ? undefined : Number(v)) })}
                   type="number"
                   min="100"
                   step="100"
@@ -379,7 +364,7 @@ export default function CreateEventPage() {
             </div>
 
             {/* Delivery toggle */}
-            <div className="rounded-xl border border-border p-4">
+            {!flexible && <div className="rounded-xl border border-border p-4">
               <div className="flex items-center justify-between">
                 <div>
                   <div className="font-medium text-text text-sm">Enable delivery option</div>
@@ -410,7 +395,7 @@ export default function CreateEventPage() {
                 <div className="mt-4 pt-4 border-t border-border">
                   <label className="block text-sm font-medium text-text mb-1.5">Delivery fee (₦)</label>
                   <input
-                    {...register("delivery_fee_naira", { valueAsNumber: true })}
+                    {...register("delivery_fee_naira", { valueAsNumber: true, shouldUnregister: true })}
                     type="number"
                     min="0"
                     placeholder="0 for free delivery"
@@ -421,7 +406,7 @@ export default function CreateEventPage() {
                   )}
                 </div>
               )}
-            </div>
+            </div>}
           </div>
 
           {/* ── Sizes ────────────────────────────── */}

@@ -9,7 +9,7 @@ import { formatDate } from "@/utils/formatters";
 interface PendingHost {
   id: string; full_name: string; phone: string;
   bank_account_number: string; account_name: string;
-  bank_code: string; created_at: string;
+  bank_name: string; bank_code: string; created_at: string;
 }
 
 export default function AdminKYCQueue({ hosts }: { hosts: PendingHost[] }) {
@@ -50,7 +50,7 @@ export default function AdminKYCQueue({ hosts }: { hosts: PendingHost[] }) {
             <div className="font-medium text-text">{host.full_name}</div>
             <div className="text-xs text-text-muted mt-1 space-y-0.5">
               <div className="flex items-center gap-1"><Phone size={11} /> {host.phone}</div>
-              <div className="flex items-center gap-1"><Building size={11} /> {host.account_name} — {host.bank_account_number}</div>
+              <div className="flex items-center gap-1"><Building size={11} /> {host.account_name} — {host.bank_account_number} ({host.bank_name})</div>
               <div className="flex items-center gap-1"><Calendar size={11} /> Applied {formatDate(host.created_at)}</div>
             </div>
           </div>

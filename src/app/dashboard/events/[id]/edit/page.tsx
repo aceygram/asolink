@@ -1,44 +1,36 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useParams } from "next/navigation";
-import { useRouter } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import toast from "react-hot-toast";
 import { ArrowLeft, Save, X, AlertTriangle } from "lucide-react";
-import { createEventSchema, type CreateEventFormData } from "@/utils/validators";
+import {
+  createEventSchema, SIZE_WOMEN, SIZE_MEN, SIZE_FREEFORM, type CreateEventFormData,
+} from "@/utils/validators";
 import { formatNaira, nairaToKobo, koboToNaira } from "@/utils/formatters";
 import { createClient } from "@/lib/supabase";
 
-const DEFAULT_SIZES = ["Free size", "S", "M", "L", "XL", "2XL", "3XL", "Custom"];
+const DEFAULT_SIZES = [SIZE_WOMEN, SIZE_MEN, SIZE_FREEFORM];
+
+const PRICING_OPTIONS = [
+  { value: "fixed", title: "Fixed price", text: "Everyone pays the same" },
+  { value: "flexible", title: "Freeform", text: "Guests choose the amount" },
+];
 
 function SizeSelector({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
-  const [customInput, setCustomInput] = useState("");
   const toggle = (size: string) =>
     onChange(value.includes(size) ? value.filter((s) => s !== size) : [...value, size]);
-  const addCustom = () => {
-    const t = customInput.trim();
-    if (t && !value.includes(t)) { onChange([...value, t]); setCustomInput(""); }
-  };
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap gap-2">
-        {DEFAULT_SIZES.map((size) => (
-          <button key={size} type="button" onClick={() => toggle(size)}
-            className={`px-4 py-2 rounded-xl text-sm font-medium border transition-all ${
-              value.includes(size) ? "bg-brand-green text-white border-brand-green" : "bg-white text-text-muted border-border hover:border-brand-green/50"
-            }`}>{size}</button>
-        ))}
-      </div>
-      <div className="flex gap-2">
-        <input type="text" value={customInput} onChange={(e) => setCustomInput(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addCustom())}
-          placeholder="Add custom size..." className="input-base flex-1 py-2 text-sm" />
-        <button type="button" onClick={addCustom}
-          className="px-3 py-2 bg-brand-green/10 text-brand-green rounded-xl hover:bg-brand-green/20">+</button>
-      </div>
+    <div className="flex flex-wrap gap-2">
+      {DEFAULT_SIZES.map((size) => (
+        <button key={size} type="button" aria-pressed={value.includes(size)} onClick={() => toggle(size)}
+          className={`px-4 py-2.5 rounded-xl text-sm font-medium border transition-all ${
+            value.includes(size) ? "bg-brand-green text-white border-brand-green" : "bg-white text-text-muted border-border hover:border-brand-green/50"
+          }`}>{size}</button>
+      ))}
     </div>
   );
 }
@@ -54,11 +46,12 @@ export default function EditEventPage() {
 
   const { register, handleSubmit, control, watch, reset, formState: { errors } } = useForm<CreateEventFormData>({
     resolver: zodResolver(createEventSchema),
-    defaultValues: { size_options: [], delivery_enabled: false, total_slots: null },
+    defaultValues: { price_type: "fixed", size_options: [], delivery_enabled: false, total_slots: null },
   });
 
   const deliveryEnabled = watch("delivery_enabled");
   const priceNaira = watch("price_naira");
+  const flexible = watch("price_type") === "flexible";
 
   // Load existing event data
   useEffect(() => {
@@ -67,15 +60,18 @@ export default function EditEventPage() {
       .then(({ data, error }) => {
         if (error || !data) { toast.error("Event not found"); router.push("/dashboard"); return; }
         setEventStatus(data.status);
-        // Format deadline for datetime-local input
-        const deadlineLocal = new Date(data.deadline).toISOString().slice(0, 16);
+        // Local time, so saving does not shift the deadline by the UTC offset
+        const d = new Date(data.deadline);
+        const deadlineLocal = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
         reset({
           title: data.title,
           description: data.description ?? "",
+          price_type: data.price_type ?? "fixed",
           price_naira: koboToNaira(data.price_per_unit),
           deadline: deadlineLocal,
           pickup_address: data.pickup_address,
-          size_options: data.size_options ?? [],
+          // Old sizes are dropped; the host picks from the new three
+          size_options: (data.size_options ?? []).filter((s: string) => DEFAULT_SIZES.includes(s)),
           delivery_enabled: data.delivery_fee !== null,
           delivery_fee_naira: data.delivery_fee ? koboToNaira(data.delivery_fee) : 0,
           total_slots: data.total_slots ?? null,
@@ -90,7 +86,7 @@ export default function EditEventPage() {
       const res = await fetch("/api/update-event", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ event_id: id, action: "update", ...data }),
+        body: JSON.stringify({ event_id: id, action: "update", ...data, deadline: new Date(data.deadline).toISOString() }),
       });
       const result = await res.json();
       if (!res.ok) { toast.error(result.error || "Update failed"); return; }
@@ -190,16 +186,42 @@ export default function EditEventPage() {
               <label className="block text-sm font-medium text-text mb-1.5">Description</label>
               <textarea {...register("description")} rows={3} className="input-base resize-none" />
             </div>
+
+            {/* Pricing type */}
+            <div>
+              <span className="block text-sm font-medium text-text mb-2">Pricing</span>
+              <div className="grid grid-cols-2 gap-3">
+                {PRICING_OPTIONS.map((o) => (
+                  <label key={o.value} className="cursor-pointer">
+                    <input {...register("price_type")} type="radio" value={o.value} className="peer sr-only" />
+                    <div className="h-full p-4 rounded-xl border-2 border-border transition-all hover:border-brand-green/30 peer-checked:border-brand-green peer-checked:bg-brand-green/5 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-green/40">
+                      <div className="font-medium text-sm text-text">{o.title}</div>
+                      <div className="text-xs text-text-muted mt-0.5">{o.text}</div>
+                    </div>
+                  </label>
+                ))}
+              </div>
+              <p className="text-xs text-text-muted mt-1">
+                {flexible
+                  ? "Guests choose how much money to send you. Delivery is not offered."
+                  : "If men and women pay different prices, create a separate event for each."}
+              </p>
+            </div>
+
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-text mb-1.5">Price per unit (₦) *</label>
-                <input {...register("price_naira", { valueAsNumber: true })} type="number" min="100" step="100" className="input-base" />
-                {priceNaira > 0 && <p className="text-xs text-text-muted mt-1">{formatNaira(nairaToKobo(priceNaira))}</p>}
+                <label className="block text-sm font-medium text-text mb-1.5">
+                  {flexible ? "Minimum amount (₦, optional)" : "Price per unit (₦) *"}
+                </label>
+                <input
+                  {...register("price_naira", { setValueAs: (v) => (v === "" || v === undefined ? undefined : Number(v)) })}
+                  type="number" min="100" step="100" className="input-base" />
+                {(priceNaira ?? 0) > 0 && <p className="text-xs text-text-muted mt-1">{formatNaira(nairaToKobo(priceNaira ?? 0))}</p>}
                 {errors.price_naira && <p className="text-red-500 text-xs mt-1">{errors.price_naira.message}</p>}
               </div>
               <div>
                 <label className="block text-sm font-medium text-text mb-1.5">Total slots</label>
-                <input {...register("total_slots", { valueAsNumber: true, setValueAs: (v) => v === "" || isNaN(v) ? null : Number(v) })}
+                <input {...register("total_slots", { valueAsNumber: true })}
                   type="number" min="1" placeholder="Unlimited" className="input-base" />
               </div>
             </div>
@@ -219,28 +241,31 @@ export default function EditEventPage() {
               {errors.pickup_address && <p className="text-red-500 text-xs mt-1">{errors.pickup_address.message}</p>}
             </div>
 
-            {/* Delivery toggle */}
-            <div className="rounded-xl border border-border p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <div className="font-medium text-text text-sm">Delivery option</div>
-                  <div className="text-xs text-text-muted mt-0.5">Allow guests to request delivery</div>
+            {/* Delivery toggle, fixed price only */}
+            {!flexible && (
+              <div className="rounded-xl border border-border p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="font-medium text-text text-sm">Delivery option</div>
+                    <div className="text-xs text-text-muted mt-0.5">Allow guests to request delivery</div>
+                  </div>
+                  <Controller name="delivery_enabled" control={control} render={({ field }) => (
+                    <button type="button" onClick={() => field.onChange(!field.value)}
+                      className={`w-11 h-6 rounded-full transition-all relative ${field.value ? "bg-brand-green" : "bg-border"}`}>
+                      <span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-all ${field.value ? "left-5" : "left-0.5"}`} />
+                    </button>
+                  )} />
                 </div>
-                <Controller name="delivery_enabled" control={control} render={({ field }) => (
-                  <button type="button" onClick={() => field.onChange(!field.value)}
-                    className={`w-11 h-6 rounded-full transition-all relative ${field.value ? "bg-brand-green" : "bg-border"}`}>
-                    <span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-all ${field.value ? "left-5" : "left-0.5"}`} />
-                  </button>
-                )} />
+                {deliveryEnabled && (
+                  <div className="mt-4 pt-4 border-t border-border">
+                    <label className="block text-sm font-medium text-text mb-1.5">Delivery fee (₦)</label>
+                    <input {...register("delivery_fee_naira", { valueAsNumber: true, shouldUnregister: true })}
+                      type="number" min="0" placeholder="0 for free delivery" className="input-base" />
+                    {errors.delivery_fee_naira && <p className="text-red-500 text-xs mt-1">{errors.delivery_fee_naira.message}</p>}
+                  </div>
+                )}
               </div>
-              {deliveryEnabled && (
-                <div className="mt-4 pt-4 border-t border-border">
-                  <label className="block text-sm font-medium text-text mb-1.5">Delivery fee (₦)</label>
-                  <input {...register("delivery_fee_naira", { valueAsNumber: true })} type="number" min="0" placeholder="0 for free delivery" className="input-base" />
-                  {errors.delivery_fee_naira && <p className="text-red-500 text-xs mt-1">{errors.delivery_fee_naira.message}</p>}
-                </div>
-              )}
-            </div>
+            )}
           </div>
 
           {/* Sizes */}
@@ -262,5 +287,3 @@ export default function EditEventPage() {
     </div>
   );
 }
-
-
