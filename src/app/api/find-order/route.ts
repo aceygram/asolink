@@ -63,6 +63,14 @@ export async function POST(request: NextRequest) {
   }
 
   // ── Generate & store OTP ──────────────────────────────────
+  const { count: recent } = await admin
+  .from("otps")
+  .select("id", { count: "exact", head: true })
+  .eq("phone_hash", crypto.createHash("sha256").update(email).digest("hex"))
+  .is("order_id", null)
+  .gt("created_at", new Date(Date.now() - 10 * 60 * 1000).toISOString());
+
+  if ((recent ?? 0) >= 3) return NextResponse.json({ success: true });
   const otp = String(crypto.randomInt(100000, 999999));
   const otpHash = crypto.createHash("sha256").update(otp).digest("hex");
   const emailHash = crypto.createHash("sha256").update(email).digest("hex");

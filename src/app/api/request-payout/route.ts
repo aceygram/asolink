@@ -1,104 +1,52 @@
-// ============================================================
-// POST /api/request-payout
-// Auth required (host). Initiates transfer to host's bank.
-// ============================================================
-
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { createServerComponentClient, createAdminClient } from "@/lib/supabase-server";
 import { initiateTransfer } from "@/lib/paystack";
-import { rateLimit, getClientIP } from "@/lib/rate-limit";
 import crypto from "crypto";
 
-const MINIMUM_PAYOUT_KOBO = 500_000; // ₦5,000
+const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 
-export async function POST(request: NextRequest) {
+export async function POST() {
   try {
-    // ── Auth check ────────────────────────────────────────
     const supabase = await createServerComponentClient();
     const { data: { user }, error: authError } = await supabase.auth.getUser();
-
-    if (authError || !user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    // ── Rate limit: 3 payout requests per hour ────────────
-    const ip = getClientIP(request);
-    const { allowed } = rateLimit(`payout:${user.id}:${ip}`, 3, 60 * 60 * 1000);
-    if (!allowed) {
-      return NextResponse.json({ error: "Too many payout requests" }, { status: 429 });
-    }
+    if (authError || !user) return fail("Unauthorized", 401);
 
     const admin = createAdminClient();
+    const { data: host } = await admin.from("hosts")
+      .select("paystack_recipient_code").eq("id", user.id).single();
 
-    // ── Fetch host data ───────────────────────────────────
-    const { data: host } = await admin
-      .from("hosts")
-      .select("id, full_name, paystack_recipient_code, verification_status, total_earnings, subscription_tier")
-      .eq("id", user.id)
-      .single();
-
-    if (!host) {
-      return NextResponse.json({ error: "Host profile not found" }, { status: 404 });
-    }
-
-    if (host.verification_status !== "verified") {
-      return NextResponse.json(
-        { error: "Account must be verified before requesting payouts" },
-        { status: 403 }
-      );
-    }
-
-    if (!host.paystack_recipient_code) {
-      return NextResponse.json(
-        { error: "Bank account not linked. Please complete onboarding." },
-        { status: 400 }
-      );
-    }
-
-    if (host.total_earnings < MINIMUM_PAYOUT_KOBO) {
-      return NextResponse.json(
-        {
-          error: `Minimum payout is ₦5,000. Your balance is ₦${(host.total_earnings / 100).toLocaleString()}`,
-        },
-        { status: 400 }
-      );
-    }
-
-    // ── Generate unique transfer reference ─────────────────
-    const reference = `PAYOUT-${user.id.slice(0, 8)}-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
-
-    // ── Initiate Paystack transfer ────────────────────────
-    const transferRes = await initiateTransfer({
-      source: "balance",
-      reason: "AsoLink payout",
-      amount: host.total_earnings,
-      recipient: host.paystack_recipient_code,
-      reference,
+    // Paystack transfer references use lowercase letters, digits and dashes
+    const reference = `payout-${crypto.randomUUID()}`;
+    const { data: amount, error } = await admin.rpc("start_payout", {
+      p_host: user.id, p_reference: reference,
     });
+    if (error) {
+      console.error("[request-payout]", error.message);
+      return fail("Could not start the payout", 500);
+    }
+    if (!amount || !host) return fail("You need a verified account and at least ₦5,000.", 400);
 
-    // ── Record payout transaction ─────────────────────────
-    await admin.from("transactions").insert({
-      host_id: user.id,
-      type: "payout_out",
-      amount: host.total_earnings,
-      paystack_reference: reference,
-      status: "pending",
-    });
-
-    // ── Reset host earnings after payout initiated ────────
-    await admin
-      .from("hosts")
-      .update({ total_earnings: 0 })
-      .eq("id", user.id);
-
-    return NextResponse.json({
-      success: true,
-      transfer_code: transferRes.data.transfer_code,
-      amount_kobo: host.total_earnings,
-      reference,
-    });
+    try {
+      const res = await initiateTransfer({
+        source: "balance", reason: "AsoLink payout", amount,
+        recipient: host.paystack_recipient_code, reference,
+      });
+      return NextResponse.json({
+        success: true, reference, amount_kobo: amount, transfer_code: res.data.transfer_code,
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "";
+      console.error("[request-payout]", reference, message);
+      // A clear rejection means no money moved, so restore the balance
+      if (/^Paystack error 4\d\d/.test(message)) {
+        await admin.rpc("fail_payout", { p_reference: reference });
+        return fail("The transfer was rejected. Your balance is unchanged.", 502);
+      }
+      // Unknown outcome: keep it pending so it cannot be paid twice
+      return fail("Payout is being checked. Please do not retry; contact support.", 502);
+    }
   } catch (err) {
-    console.error("[request-payout] Error:", err);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    console.error("[request-payout]", err instanceof Error ? err.message : err);
+    return fail("Internal server error", 500);
   }
 }

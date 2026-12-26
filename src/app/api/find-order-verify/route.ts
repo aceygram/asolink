@@ -69,6 +69,12 @@ export async function POST(request: NextRequest) {
   }
 
   // ── Constant-time OTP comparison ──────────────────────────
+  const { data: canTry, error: tryError } = await admin.rpc("use_otp_attempt", {
+    p_id: otpRecord.id,
+  });
+  if (tryError || !canTry) {
+    return NextResponse.json({ error: "Too many wrong codes. Request a new one." }, { status: 429 });
+  }
   const inputHash = crypto.createHash("sha256").update(otp).digest("hex");
   const validBuf = Buffer.from(otpRecord.otp_hash, "hex");
   const inputBuf = Buffer.from(inputHash, "hex");

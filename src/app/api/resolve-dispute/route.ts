@@ -1,77 +1,62 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerComponentClient, createAdminClient } from "@/lib/supabase-server";
 import { disputeResolutionSchema } from "@/utils/validators";
+import { emailGuestDisputeUpdate } from "@/lib/email";
+
+const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 
 export async function POST(request: NextRequest) {
   try {
     const supabase = await createServerComponentClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user || user.email !== process.env.ADMIN_EMAIL) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
+    const adminEmail = process.env.ADMIN_EMAIL;
+    if (!adminEmail || !user || user.email !== adminEmail) return fail("Forbidden", 403);
 
-    let body: unknown;
-    try { body = await request.json(); }
-    catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400 }); }
+    const parsed = disputeResolutionSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return fail("Validation failed", 422);
+    const { order_id, resolution } = parsed.data;
 
-    const result = disputeResolutionSchema.safeParse(body);
-    if (!result.success) return NextResponse.json({ error: "Validation failed" }, { status: 422 });
-
-    const { order_id, resolution } = result.data;
     const admin = createAdminClient();
+    const { data: order } = await admin.from("orders")
+      .select("guest_name, guest_email, paystack_reference").eq("id", order_id).single();
+    if (!order) return fail("Order not found", 404);
 
-    const { data: order } = await admin
-      .from("orders")
-      .select("id, amount_paid, status, event_id, guest_name, guest_phone, paystack_reference")
-      .eq("id", order_id).eq("status", "disputed").single();
+    const { data: claimed, error } = resolution === "release"
+      ? await admin.rpc("release_order", { p_order_id: order_id, p_from: ["disputed"] })
+      : await admin.rpc("start_refund", { p_order_id: order_id });
+    if (error) {
+      console.error("[resolve-dispute]", error.message);
+      return fail("Could not resolve the dispute", 500);
+    }
+    if (!claimed) return fail("This order is no longer disputed", 409);
 
-    if (!order) return NextResponse.json({ error: "Disputed order not found" }, { status: 404 });
+    if (resolution === "refund") {
+      const res = await fetch("https://api.paystack.co/refund", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ transaction: order.paystack_reference }),
+      }).catch(() => null);
 
-    const { data: event } = await admin
-      .from("events").select("host_id").eq("id", order.event_id).single();
-
-    if (resolution === "release") {
-      await admin.from("orders")
-        .update({ status: "delivered", received_at: new Date().toISOString() })
-        .eq("id", order_id);
-
-      if (event) {
-        // Release from escrow to withdrawable
-        await admin.rpc("release_pending_to_earnings", {
-          host_id: event.host_id, amount: order.amount_paid,
-        });
+      if (!res || res.status >= 500) {
+        return fail("Refund status unknown. Check Paystack before doing anything else.", 502);
       }
-    } else {
-      await admin.from("orders").update({ status: "refunded" }).eq("id", order_id);
-      await admin.from("transactions").insert({
-        order_id,
-        host_id: event?.host_id ?? null,
-        type: "refund",
-        amount: order.amount_paid,
-        paystack_reference: `REFUND-${order.paystack_reference}`,
-        status: "pending",
-      });
+      if (!res.ok) {
+        console.error("[resolve-dispute] Refund rejected:", await res.text());
+        await admin.rpc("cancel_refund", { p_order_id: order_id });
+        return fail("Paystack rejected the refund. The dispute is still open.", 502);
+      }
     }
 
-    // Notify guest via SMS about resolution
-    const smsText = resolution === "refund"
-      ? `Your AsoLink dispute for order #${order_id.slice(0,8).toUpperCase()} is resolved. Refund initiated — allow 3-5 business days.`
-      : `Your AsoLink dispute for order #${order_id.slice(0,8).toUpperCase()} is closed. Funds released to host.`;
-
-    const { sendAdminAlert } = await import("@/lib/termii");
-    // Reuse sendAdminAlert but override phone — send to guest directly
-    await fetch(`${process.env.NEXT_PUBLIC_APP_URL}/api/internal/notify`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-internal-key": process.env.CRON_SECRET ?? "" },
-      body: JSON.stringify({ phone: order.guest_phone, message: smsText }),
-    }).catch(console.error);
-
-    // Also alert admin that action was taken
-    sendAdminAlert({ message: `Dispute ${order_id.slice(0,8)} resolved as ${resolution} by admin.` }).catch(console.error);
-
+    await emailGuestDisputeUpdate({
+      to: order.guest_email ?? undefined,
+      guestName: order.guest_name, resolution, orderId: order_id,
+    });
     return NextResponse.json({ success: true, resolution });
   } catch (err) {
-    console.error("[resolve-dispute]", err);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    console.error("[resolve-dispute]", err instanceof Error ? err.message : err);
+    return fail("Internal server error", 500);
   }
 }

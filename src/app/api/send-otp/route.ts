@@ -105,6 +105,15 @@ export async function POST(request: NextRequest) {
 
   // ── Generate OTP ──────────────────────────────────────────
   // 6-digit number, left-padded so "012345" stays 6 chars
+  const { count: recent } = await admin
+  .from("otps")
+  .select("id", { count: "exact", head: true })
+  .eq("order_id", order_id)
+  .gt("created_at", new Date(Date.now() - 10 * 60 * 1000).toISOString());
+
+  if ((recent ?? 0) >= 3) {
+    return NextResponse.json({ error: "Please wait 10 minutes before requesting another code." }, { status: 429 });
+  }
   const otp = String(crypto.randomInt(100000, 999999));
   const otpHash = crypto.createHash("sha256").update(otp).digest("hex");
   const phoneHash = crypto.createHash("sha256").update(order.guest_phone).digest("hex");

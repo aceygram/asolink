@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
     }
 
     const data = result.data;
-    const guest_email = data.guest_email || undefined;
+    const guest_email = data.guest_email?.toLowerCase() || undefined;
 
     // ── Rate limit: 5 payment attempts per phone per event per hour ──
     const ip = getClientIP(request);
@@ -126,8 +126,7 @@ export async function POST(request: NextRequest) {
         guest_name: data.guest_name,
         guest_phone: data.guest_phone,
         guest_whatsapp: data.guest_whatsapp || data.guest_phone,
-        guest_email: (guest_email && guest_email.includes("@") && !guest_email.includes("@orders.asolink.ng"))
-          ? guest_email : null,
+        guest_email: guest_email ?? null,
         size,
         delivery_type: data.delivery_type,
         delivery_address: delivering ? data.delivery_address : null,

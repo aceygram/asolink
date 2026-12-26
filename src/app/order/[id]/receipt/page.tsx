@@ -14,7 +14,7 @@ async function getOrder(id: string) {
     .from("orders")
     .select("id, guest_name, guest_phone, size, delivery_type, delivery_address, amount_paid, status, paystack_reference, created_at, event_id")
     .eq("id", id)
-    .in("status", ["paid", "confirmed", "delivered"])
+    .in("status", ["paid", "confirmed", "dispatched", "delivered"])
     .single();
   if (!data) return null;
 
@@ -69,7 +69,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
                 { label: "Receipt No.", value: `#${shortId}` },
                 { label: "Date", value: formatDateTime(order.created_at) },
                 { label: "Guest Name", value: order.guest_name },
-                { label: "Phone", value: order.guest_phone },
+                { label: "Phone", value: `*******${order.guest_phone.slice(-4)}` },
                 { label: "Event", value: order.event?.title ?? "—" },
                 { label: "Size", value: order.size },
                 { label: "Collection", value: order.delivery_type === "delivery" ? `Delivery to ${order.delivery_address}` : `Pickup at ${order.event?.pickup_address ?? "—"}` },

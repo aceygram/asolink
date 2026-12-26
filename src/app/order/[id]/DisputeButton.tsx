@@ -1,14 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { AlertTriangle } from "lucide-react";
 
-export default function DisputeButton({ orderId }: { orderId: string }) {
+export default function DisputeButton({ orderId, onDisputed }: { orderId: string; onDisputed: () => void }) {
   const [loading, setLoading] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
-  const router = useRouter();
 
   const handleDispute = async () => {
     if (!confirmed) {
@@ -25,7 +23,7 @@ export default function DisputeButton({ orderId }: { orderId: string }) {
       const data = await res.json();
       if (!res.ok) { toast.error(data.error || "Failed to raise dispute"); return; }
       toast.success("Dispute raised. We'll review within 48 hours.");
-      router.refresh();
+      onDisputed();
     } catch {
       toast.error("Something went wrong. Please try again.");
     } finally {

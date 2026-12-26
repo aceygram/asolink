@@ -70,24 +70,12 @@ export default function OrderPage() {
 
   // ── Fetch order ───────────────────────────────────────────
   const fetchOrder = useCallback(async () => {
-    const supabase = createClient();
-    const { data, error } = await supabase
-      .from("orders")
-      .select("id, guest_name, size, delivery_type, delivery_address, amount_paid, status, received_at, created_at, event_id")
-      .eq("id", id)
-      .single();
-
-    if (error || !data) { setLoading(false); return; }
-
-    const { data: event } = await supabase
-      .from("events").select("title, pickup_address").eq("id", data.event_id).single();
-
-    setOrder({
-      ...data,
-      event_title: event?.title ?? "—",
-      pickup_address: event?.pickup_address ?? "—",
-    });
-    setLoading(false);
+    try {
+      const res = await fetch(`/api/order-details/${id}`, { cache: "no-store" });
+      if (res.ok) setOrder((await res.json()).order);
+    } finally {
+      setLoading(false);
+    }
   }, [id]);
 
   useEffect(() => { fetchOrder(); }, [fetchOrder]);
@@ -386,7 +374,7 @@ export default function OrderPage() {
             <p className="text-xs text-text-muted mb-3">
               Haven&apos;t received your fabric after the deadline? Raise a dispute and we&apos;ll review within 48 hours.
             </p>
-            <DisputeButton orderId={id} />
+            <DisputeButton orderId={id} onDisputed={fetchOrder} />
           </div>
         )}
 
