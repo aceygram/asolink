@@ -451,6 +451,7 @@ export default function CreateEventPage() {
                 Create event & get shareable link <ArrowRight size={18} />
               </>
             )}
+ 
           </button>
         </form>
       </div>
