@@ -311,8 +311,8 @@ export default function CreateEventPage() {
                   placeholder="e.g. 15000"
                   className="input-base"
                 />
-                {priceNaira > 0 && (
-                  <p className="text-xs text-text-muted mt-1">{formatNaira(nairaToKobo(priceNaira))}</p>
+                {(priceNaira ?? 0) > 0 && (
+                  <p className="text-xs text-text-muted mt-1">{formatNaira(nairaToKobo(priceNaira ?? 0))}</p>
                 )}
                 {errors.price_naira && <p className="text-red-500 text-xs mt-1">{errors.price_naira.message}</p>}
               </div>
@@ -451,7 +451,6 @@ export default function CreateEventPage() {
                 Create event & get shareable link <ArrowRight size={18} />
               </>
             )}
- 
           </button>
         </form>
       </div>
