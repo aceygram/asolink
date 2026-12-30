@@ -60,14 +60,15 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { error: updateError } = await admin
-    .from("orders")
-    .update({ status: "dispatched", dispatched_at: new Date().toISOString() })
-    .eq("id", order_id);
+  const { data: changed, error: updateError } = await admin
+  .from("orders")
+  .update({ status: "dispatched", dispatched_at: new Date().toISOString() })
+  .eq("id", order_id)
+  .in("status", ["paid", "confirmed"])
+  .select("id");
 
-  if (updateError) {
-    console.error("[mark-dispatched] Update error:", updateError.message);
-    return NextResponse.json({ error: "Failed to update order" }, { status: 500 });
+  if (updateError || !changed?.length) {
+    return NextResponse.json({ error: "Order could not be dispatched. Refresh and try again." }, { status: 409 });
   }
 
   // ── Email guest — awaited before response ──────────────────

@@ -58,7 +58,7 @@ async function getAdminStats() {
 export default async function AdminPage() {
   const supabase = await createServerComponentClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.email !== process.env.ADMIN_EMAIL) redirect("/dashboard");
+  if (!process.env.ADMIN_EMAIL || !user || user.email !== process.env.ADMIN_EMAIL) redirect("/dashboard");
   const stats = await getAdminStats();
 
   return (

@@ -17,6 +17,7 @@ export default function AdminDisputeTable({ disputes }: { disputes: Dispute[] })
   const router = useRouter();
 
   const handleResolve = async (orderId: string, resolution: "refund" | "release") => {
+    if (!confirm(`Are you sure you want to ${resolution} this order?`)) return;
     setProcessing(orderId);
     try {
       const res = await fetch("/api/resolve-dispute", {

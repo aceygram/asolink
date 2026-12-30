@@ -77,7 +77,7 @@ export async function middleware(request: NextRequest) {
       return NextResponse.redirect(new URL("/login", request.url));
     }
     // Check admin email (simple check; full RBAC via Supabase custom claims recommended)
-    if (user.email !== process.env.ADMIN_EMAIL) {
+    if (!process.env.ADMIN_EMAIL || user.email !== process.env.ADMIN_EMAIL) {
       return NextResponse.redirect(new URL("/dashboard", request.url));
     }
   }
