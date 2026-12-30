@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import toast from "react-hot-toast";
@@ -29,6 +29,14 @@ export default function EventCheckoutForm({
 }: Props) {
   const [isLoading, setIsLoading] = useState(false);
   const [sameWhatsApp, setSameWhatsApp] = useState(true);
+  const submitting = useRef(false);
+
+  useEffect(() => {
+    // Re-enable the button if the guest comes back with the Back button
+    const reset = () => { submitting.current = false; setIsLoading(false); };
+    window.addEventListener("pageshow", reset);
+    return () => window.removeEventListener("pageshow", reset);
+  }, []);
 
   const {
     register,
@@ -94,7 +102,10 @@ export default function EventCheckoutForm({
       setError("amount_naira", { message: `Enter at least ${formatNaira(priceKobo)}` });
       return;
     }
+    if (submitting.current) return;
+    submitting.current = true;
     setIsLoading(true);
+    let redirecting = false;
     try {
       const payload = {
         ...data,
@@ -126,11 +137,15 @@ export default function EventCheckoutForm({
       }
 
       // Redirect to Paystack hosted checkout
+      redirecting = true;
       window.location.href = result.authorization_url;
     } catch {
       toast.error("Something went wrong. Please try again.");
     } finally {
-      setIsLoading(false);
+      if (!redirecting) {
+        submitting.current = false;
+        setIsLoading(false);
+      }
     }
   };
 
