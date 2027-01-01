@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
   const { data: order } = await admin
     .from("orders")
     .select("id, status, event_id, amount_paid")
-    .eq("paystack_reference", reference)
+    .or(`paystack_reference.eq.${reference},previous_references.cs.{${reference}}`)
     .maybeSingle();
 
   if (!order) return NextResponse.json({ status: "not_found" }, { status: 404 });

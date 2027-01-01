@@ -36,12 +36,14 @@ type Order = {
   event_slug: string;
   event_deadline: string;
   pickup_address: string;
+  checkout_url: string | null;
 };
 
 // ── Step machine ──────────────────────────────────────────
 type Step = "email" | "otp" | "orders";
 
 const STATUS_LABELS: Record<string, { label: string; className: string }> = {
+  pending:    { label: "Tap to pay",  className: "bg-amber-100 text-amber-800" },
   paid:       { label: "Paid",        className: "bg-blue-50 text-blue-700" },
   confirmed:  { label: "Confirmed",   className: "bg-indigo-50 text-indigo-700" },
   dispatched: { label: "Fabric sent", className: "bg-amber-50 text-amber-700" },
@@ -257,7 +259,7 @@ export default function FindOrderPage() {
                 <div className="card p-8 text-center">
                   <Package size={32} className="text-text-muted mx-auto mb-3" />
                   <p className="text-sm text-text-muted">
-                    No paid orders found for{" "}
+                    No orders found for{" "}
                     <strong className="text-text">{email}</strong>.
                   </p>
                   <p className="text-xs text-text-muted mt-2">
@@ -277,7 +279,9 @@ export default function FindOrderPage() {
                     return (
                       <Link
                         key={order.id}
-                        href={`/order/${order.id}`}
+                        href={order.status === "pending"
+                          ? order.checkout_url ?? `/e/${order.event_slug}`
+                          : `/order/${order.id}`}
                         className="card p-4 block hover:border-brand-green/30 hover:shadow-sm transition-all group"
                       >
                         <div className="flex items-start justify-between gap-3">

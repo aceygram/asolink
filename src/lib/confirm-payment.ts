@@ -1,7 +1,7 @@
 // Server only. Used by the webhook, verify page and cron.
 import { createAdminClient } from "@/lib/supabase-server";
 import { calculatePlatformFee } from "@/lib/paystack";
-import { smsGuestOrderLink } from "@/lib/termii";
+import { smsGuestOrderLink, sendAdminAlert } from "@/lib/termii";
 import { emailGuestOrderConfirmed, emailHostNewOrder } from "@/lib/email";
 import { koboToNaira } from "@/utils/formatters";
 
@@ -9,11 +9,17 @@ export async function confirmPayment(reference: string, paidKobo: number) {
   const admin = createAdminClient();
   const { data: order, error } = await admin
     .from("orders")
-    .select("id, status, event_id, amount_paid, guest_name, guest_phone, guest_email, size, delivery_type")
-    .eq("paystack_reference", reference)
+    .select("id, status, event_id, amount_paid, guest_name, guest_phone, guest_email, size, delivery_type, paystack_reference, previous_references")
+    .or(`paystack_reference.eq.${reference},previous_references.cs.{${reference}}`)
     .maybeSingle();
   if (error) throw new Error(error.message);
-  if (!order || order.status !== "pending") return;
+  if (!order) return;
+  if (order.status !== "pending") {
+    if (order.paystack_reference !== reference) {
+      await sendAdminAlert({ message: `Possible double payment, refund check needed: ${reference}` }).catch(console.error);
+    }
+    return;
+  }
   if (paidKobo < order.amount_paid) {
     console.error("[confirm-payment] Underpaid:", reference, paidKobo, order.amount_paid);
     return;
@@ -25,6 +31,15 @@ export async function confirmPayment(reference: string, paidKobo: number) {
   if (!event) throw new Error(`No event for order ${order.id}`);
   const { data: host } = await admin
     .from("hosts").select("full_name, subscription_tier").eq("id", event.host_id).single();
+
+  // Paid through an older checkout link: record the reference that holds the money
+  if (order.paystack_reference !== reference) {
+    const others = [...order.previous_references.filter((r: string) => r !== reference), order.paystack_reference];
+    const { error: swapError } = await admin.from("orders")
+      .update({ paystack_reference: reference, previous_references: others })
+      .eq("id", order.id).eq("status", "pending");
+    if (swapError) throw new Error(swapError.message);
+  }
 
   const { data: claimed, error: rpcError } = await admin.rpc("confirm_payment", {
     p_order_id: order.id,

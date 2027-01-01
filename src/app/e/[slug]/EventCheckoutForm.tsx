@@ -239,7 +239,7 @@ export default function EventCheckoutForm({
           <div>
             <label className="block text-sm font-medium text-text mb-1.5">
               <Mail size={13} className="inline mr-1" /> Email address
-              <span className="text-text-muted font-normal ml-1">(for email receipt)</span>
+              <span className="text-text-muted font-normal ml-1">* (one order per email)</span>
             </label>
             <input
               {...register("guest_email")}

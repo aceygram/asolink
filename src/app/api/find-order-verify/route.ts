@@ -91,12 +91,12 @@ export async function POST(request: NextRequest) {
     .from("orders")
     .select(`
       id, guest_name, size, delivery_type, amount_paid, status,
-      created_at, received_at,
-      events ( id, title, slug, pickup_address, deadline )
+      created_at, received_at, checkout_url,
+      events ( id, title, slug, pickup_address, deadline, status )
     `)
     .eq("guest_email", email)
     .not("guest_email", "like", "%@orders.asolink.ng")
-    .in("status", ["paid", "confirmed", "dispatched", "delivered", "disputed", "refunded"])
+    .in("status", ["pending", "paid", "confirmed", "dispatched", "delivered", "disputed", "refunded"])
     .order("created_at", { ascending: false })
     .limit(20);
 
@@ -105,8 +105,20 @@ export async function POST(request: NextRequest) {
   }
 
   // ── Shape response ────────────────────────────────────────
-  type RawEvent = { id: string; title: string; slug: string; pickup_address: string; deadline: string } | null;
-  const shaped = orders.map((o) => {
+  type RawEvent = { id: string; title: string; slug: string; pickup_address: string; deadline: string; status: string } | null;
+  const eventOf = (o: { events: unknown }) => o.events as RawEvent;
+  // Hide unpaid copies for events already paid, and show one unpaid order per event
+  const seen = new Set(
+    orders.filter((o) => o.status !== "pending" && o.status !== "refunded").map((o) => eventOf(o)?.id)
+  );
+  const visible = orders.filter((o) => {
+    if (o.status !== "pending") return true;
+    const e = eventOf(o);
+    if (!e || seen.has(e.id) || e.status !== "active" || new Date(e.deadline) < new Date()) return false;
+    seen.add(e.id);
+    return true;
+  });
+  const shaped = visible.map((o) => {
     const event = (o.events as unknown as RawEvent);
     return {
       id: o.id,
@@ -120,6 +132,7 @@ export async function POST(request: NextRequest) {
       event_slug: event?.slug ?? "",
       event_deadline: event?.deadline ?? "",
       pickup_address: event?.pickup_address ?? "",
+      checkout_url: o.status === "pending" ? o.checkout_url : null,
     };
   });
 

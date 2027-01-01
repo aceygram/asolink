@@ -53,7 +53,7 @@ export async function POST(request: NextRequest) {
     .select("id")
     .eq("guest_email", email)
     .not("guest_email", "like", "%@orders.asolink.ng")
-    .in("status", ["paid", "confirmed", "dispatched", "delivered", "disputed"])
+    .in("status", ["pending", "paid", "confirmed", "dispatched", "delivered", "disputed"])
     .limit(1); // just need to know if any exist
 
   // Always respond success — never reveal whether email has orders
@@ -81,7 +81,7 @@ export async function POST(request: NextRequest) {
     .select("id", { count: "exact", head: true })
     .eq("guest_email", email)
     .not("guest_email", "like", "%@orders.asolink.ng")
-    .in("status", ["paid", "confirmed", "dispatched", "delivered", "disputed"]);
+    .in("status", ["pending", "paid", "confirmed", "dispatched", "delivered", "disputed"]);
 
   const { error: insertError } = await admin.from("otps").insert({
     // Reuse the otps table — store email_hash in phone_hash column

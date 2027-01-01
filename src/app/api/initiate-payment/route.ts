@@ -6,7 +6,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase-server";
 import { orderSchema, SIZE_FREEFORM } from "@/utils/validators";
-import { initializePayment, generatePaymentReference } from "@/lib/paystack";
+import { initializePayment, generatePaymentReference, verifyTransaction } from "@/lib/paystack";
+import { confirmPayment } from "@/lib/confirm-payment";
 import { koboToNaira } from "@/utils/formatters";
 import { rateLimit, getClientIP } from "@/lib/rate-limit";
 import crypto from "crypto";
@@ -36,7 +37,7 @@ export async function POST(request: NextRequest) {
     }
 
     const data = result.data;
-    const guest_email = data.guest_email?.toLowerCase() || undefined;
+    const guest_email = data.guest_email.toLowerCase();
 
     // ── Rate limit: 5 payment attempts per phone per event per hour ──
     const ip = getClientIP(request);
@@ -49,6 +50,10 @@ export async function POST(request: NextRequest) {
         { error: "Too many payment attempts. Please try again in an hour." },
         { status: 429 }
       );
+    }
+
+    if (!rateLimit(`payment-ip:${ip}`, 30, 60 * 60 * 1000).allowed) {
+      return NextResponse.json({ error: "Too many payment attempts. Try again later." }, { status: 429 });
     }
 
     const admin = createAdminClient();
@@ -78,7 +83,7 @@ export async function POST(request: NextRequest) {
         .from("orders")
         .select("id", { count: "exact", head: true })
         .eq("event_id", event_id)
-        .in("status", ["paid", "confirmed", "delivered"]);
+        .in("status", ["paid", "confirmed", "dispatched", "delivered", "disputed"]);
 
       if ((paidCount ?? 0) >= event.total_slots) {
         return NextResponse.json({ error: "All slots for this event are taken" }, { status: 400 });
@@ -118,24 +123,59 @@ export async function POST(request: NextRequest) {
     // ── Generate unique reference ─────────────────────────
     const reference = generatePaymentReference();
 
-    // ── Create pending order ──────────────────────────────
-    const { data: order, error: orderError } = await admin
+    // ── One order per email per event ─────────────────────
+    const { data: existing, error: existingError } = await admin
       .from("orders")
-      .insert({
+      .select("id, status, guest_phone, paystack_reference, previous_references")
+      .eq("event_id", event_id)
+      .eq("guest_email", guest_email)
+      .in("status", ["pending", "paid", "confirmed", "dispatched", "delivered", "disputed"]);
+    if (existingError) throw new Error(existingError.message);
+
+    const conflict = (error: string) => NextResponse.json({ error }, { status: 409 });
+    const alreadyPaid = "This email has already paid for this event. See it under Find my order.";
+    if (existing?.some((o) => o.status !== "pending")) return conflict(alreadyPaid);
+    const pending = existing?.[0];
+
+    if (pending) {
+      // Email alone is not proof of identity, so the phone must match too
+      if (pending.guest_phone.slice(-10) !== data.guest_phone.slice(-10)) {
+        return conflict("This email has an unfinished order. Use the same phone number, or continue from Find my order.");
+      }
+      // Was the earlier attempt actually paid?
+      const earlier = await verifyTransaction(pending.paystack_reference).catch(() => null);
+      if (earlier?.data.status === "success") {
+        await confirmPayment(pending.paystack_reference, earlier.data.amount);
+        return conflict(alreadyPaid);
+      }
+    }
+
+    const row = {
         event_id,
         guest_name: data.guest_name,
         guest_phone: data.guest_phone,
         guest_whatsapp: data.guest_whatsapp || data.guest_phone,
-        guest_email: guest_email ?? null,
+        guest_email,
         size,
         delivery_type: data.delivery_type,
         delivery_address: delivering ? data.delivery_address : null,
         amount_paid: totalKobo,
         paystack_reference: reference,
         status: "pending",
-      })
-      .select("id")
-      .single();
+    };
+
+    // Continue the unfinished order, keeping its old reference so a late payment still matches
+    const { data: order, error: orderError } = pending
+      ? await admin.from("orders")
+          .update({ ...row, previous_references: [...pending.previous_references, pending.paystack_reference] })
+          .eq("id", pending.id).eq("status", "pending")
+          .eq("paystack_reference", pending.paystack_reference)
+          .select("id").single()
+      : await admin.from("orders").insert(row).select("id").single();
+
+    if (orderError?.code === "23505") {
+      return conflict("Your checkout is already starting. Please wait a moment.");
+    }
 
     if (orderError || !order) {
       console.error("[initiate-payment] DB error:", orderError?.message);
@@ -143,13 +183,8 @@ export async function POST(request: NextRequest) {
     }
 
     // ── Initialise Paystack payment ───────────────────────
-    // Use a placeholder email format since Paystack requires email
-    const guestEmail = (guest_email && guest_email.includes("@"))
-      ? guest_email
-      : `guest-${order.id.slice(0, 8)}@orders.asolink.ng`;
-
     const paystackRes = await initializePayment({
-      email: guestEmail,
+      email: guest_email,
       amount: totalKobo,
       reference,
       metadata: {
@@ -157,12 +192,17 @@ export async function POST(request: NextRequest) {
         order_id: order.id,
         guest_name: data.guest_name,
         guest_phone: data.guest_phone,
-        guest_email: guest_email ?? "",
+        guest_email,
         size,
         cancel_action: `${process.env.NEXT_PUBLIC_APP_URL}/e/${event.slug}`,
       },
       callback_url: `${process.env.NEXT_PUBLIC_APP_URL}/payment/verify/${reference}`,
     });
+
+    // Saved so Find my order can offer "Continue payment"
+    await admin.from("orders")
+      .update({ checkout_url: paystackRes.data.authorization_url })
+      .eq("id", order.id).eq("paystack_reference", reference);
 
     return NextResponse.json({
       success: true,
