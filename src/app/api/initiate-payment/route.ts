@@ -133,14 +133,13 @@ export async function POST(request: NextRequest) {
     if (existingError) throw new Error(existingError.message);
 
     const conflict = (error: string) => NextResponse.json({ error }, { status: 409 });
-    const alreadyPaid = "This email has already paid for this event. See it under Find my order.";
-    if (existing?.some((o) => o.status !== "pending")) return conflict(alreadyPaid);
-    const pending = existing?.[0];
+    const alreadyPaid = "Your earlier payment went through. Press Pay again only if you want another order.";
+    const pending = existing?.find((o) => o.status === "pending");
 
     if (pending) {
       // Email alone is not proof of identity, so the phone must match too
       if (pending.guest_phone.slice(-10) !== data.guest_phone.slice(-10)) {
-        return conflict("This email has an unfinished order. Use the same phone number, or continue from Find my order.");
+        return conflict("This email has an unfinished order. Use the same phone number, or continue from Find my order down below.");
       }
       // Was the earlier attempt actually paid?
       const earlier = await verifyTransaction(pending.paystack_reference).catch(() => null);

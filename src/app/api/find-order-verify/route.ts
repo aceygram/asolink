@@ -108,9 +108,7 @@ export async function POST(request: NextRequest) {
   type RawEvent = { id: string; title: string; slug: string; pickup_address: string; deadline: string; status: string } | null;
   const eventOf = (o: { events: unknown }) => o.events as RawEvent;
   // Hide unpaid copies for events already paid, and show one unpaid order per event
-  const seen = new Set(
-    orders.filter((o) => o.status !== "pending" && o.status !== "refunded").map((o) => eventOf(o)?.id)
-  );
+  const seen = new Set<string | undefined>();
   const visible = orders.filter((o) => {
     if (o.status !== "pending") return true;
     const e = eventOf(o);
